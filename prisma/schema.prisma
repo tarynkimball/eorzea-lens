@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Scene {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  location    Location @relation(fields: [locationId], references: [id])
+  locationId  Int
+
+  images Image[]
+  tags   SceneTag[]
+
+  @@index([title])
+}
+
+model Image {
+  id        String   @id @default(cuid())
+  key       String   @unique // S3 object key, e.g. "scenes/<sceneId>/<imageId>.jpg"
+  url       String
+  mimeType  String // e.g. "image/png" — needed for S3 Content-Type on upload/serve
+  size      Int // bytes, useful for validation/limits
+  altText   String?
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  sceneId String
+  scene   Scene  @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+
+  @@index([sceneId])
+}
+
+model Tag {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  createdAt DateTime   @default(now())
+  scenes    SceneTag[]
+
+  @@index([name])
+}
+
+model SceneTag {
+  sceneId String
+  tagId   String
+
+  scene Scene @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  tag   Tag   @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([sceneId, tagId])
+  @@index([tagId])
+}
+
+model Location {
+  id        Int              @id @default(autoincrement())
+  name      String           @unique
+  category  LocationCategory
+  expansion Expansion
+  scenes    Scene[]
+}
+
+enum LocationCategory {
+  ZONE
+  HOUSING_DISTRICT
+  CITY
+  DUNGEON
+  RAID
+  UNKNOWN
+}
+
+enum Expansion {
+  ARR
+  HEAVENSWARD
+  STORMBLOOD
+  SHADOWBRINGERS
+  ENDWALKER
+  DAWNTRAIL
+}
