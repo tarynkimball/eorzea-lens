@@ -1,23 +1,58 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import { Upload } from "lucide-react";
-import { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+	Combobox,
+	ComboboxChip,
+	ComboboxChips,
+	ComboboxChipsInput,
+	ComboboxCollection,
+	ComboboxContent,
+	ComboboxGroup,
+	ComboboxItem,
+	ComboboxLabel,
+	ComboboxList,
+	ComboboxSeparator,
+	ComboboxValue,
+	useComboboxAnchor,
+} from "@/components/ui/combobox";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import type { Location } from "@/generated/prisma/client";
+import { useLocations } from "../hooks/useLocations";
 import { createScene, presignImageUpload } from "../server/scenes.function";
 import type { CreateSceneImageInput } from "../types/scene";
 import ImageDropzone from "./image-drop-zone";
 
 export default function NewSceneDialog() {
 	const queryClient = useQueryClient();
+	const { data: locations } = useLocations();
+	console.log(locations);
 	const [open, setOpen] = useState(false);
 
 	const [title, setTitle] = useState("");
 	const [description, setDescription] = useState("");
 	const [files, setFiles] = useState<File[]>([]);
 	const [submitting, setSubmitting] = useState(false);
+
+	const locationGroups = useMemo(() => {
+		const map = new Map<string, Location[]>();
+		for (const item of locations) {
+			const existing = map.get(item.expansion);
+			if (existing) {
+				existing.push(item);
+			} else {
+				map.set(item.expansion, [item]);
+			}
+		}
+		return Array.from(map.entries()).map(([expansion, items]) => ({
+			expansion,
+			items,
+		}));
+	}, [locations]);
 
 	function handleFileSelect(files: FileList) {
 		setFiles(Array.from(files));
@@ -91,6 +126,8 @@ export default function NewSceneDialog() {
 		}
 	}
 
+	const anchor = useComboboxAnchor();
+
 	return (
 		<>
 			<Button size="sm" onClick={() => setOpen(true)}>
@@ -147,26 +184,37 @@ export default function NewSceneDialog() {
 						</label>
 						{/* Custom tag input */}
 						<div className="flex gap-2">
-							<Input
-								id="tag"
-								placeholder="Custom tag…"
-								onChange={(e) => {
-									console.log("e", e);
-								}}
-								onKeyDown={(e) =>
-									e.key === "Enter" &&
-									(e.preventDefault(), console.log("keydown"))
-								}
-								className="flex-1"
-							/>
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={() => console.log("add tag")}
-								className="shrink-0"
-							>
-								Add
-							</Button>
+							<Combobox aria-label="Tags" multiple items={locationGroups}>
+								<ComboboxChips ref={anchor} className="w-full max-w-xs">
+									<ComboboxValue>
+										{(values) => (
+											<React.Fragment>
+												{values.map((value: string) => (
+													<ComboboxChip key={value}>{value}</ComboboxChip>
+												))}
+												<ComboboxChipsInput />
+											</React.Fragment>
+										)}
+									</ComboboxValue>
+								</ComboboxChips>
+								<ComboboxContent>
+									<ComboboxList>
+										{(group, index) => (
+											<ComboboxGroup key={group.value} items={group.items}>
+												<ComboboxLabel>{group.value}</ComboboxLabel>
+												<ComboboxCollection>
+													{(item) => (
+														<ComboboxItem key={item} value={item}>
+															{item}
+														</ComboboxItem>
+													)}
+												</ComboboxCollection>
+												{index < locations.length - 1 && <ComboboxSeparator />}
+											</ComboboxGroup>
+										)}
+									</ComboboxList>
+								</ComboboxContent>
+							</Combobox>
 						</div>
 					</div>
 
