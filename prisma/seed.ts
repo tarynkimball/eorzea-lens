@@ -1,5 +1,122 @@
-import type { Expansion, LocationCategory } from "@/generated/prisma/browser";
+import type {
+	Expansion,
+	LocationCategory,
+	ServerRegion,
+} from "@/generated/prisma/browser";
 import prisma from "../src/lib/prisma.server";
+
+const ffxivServers: {
+	name: string;
+	dataCenter: string;
+	region: ServerRegion;
+}[] = [
+	// NA - Aether
+	{ name: "Adamantoise", dataCenter: "Aether", region: "NA" },
+	{ name: "Cactuar", dataCenter: "Aether", region: "NA" },
+	{ name: "Faerie", dataCenter: "Aether", region: "NA" },
+	{ name: "Gilgamesh", dataCenter: "Aether", region: "NA" },
+	{ name: "Jenova", dataCenter: "Aether", region: "NA" },
+	{ name: "Midgardsormr", dataCenter: "Aether", region: "NA" },
+	{ name: "Sargatanas", dataCenter: "Aether", region: "NA" },
+	{ name: "Siren", dataCenter: "Aether", region: "NA" },
+
+	// NA - Crystal
+	{ name: "Balmung", dataCenter: "Crystal", region: "NA" },
+	{ name: "Brynhildr", dataCenter: "Crystal", region: "NA" },
+	{ name: "Coeurl", dataCenter: "Crystal", region: "NA" },
+	{ name: "Diabolos", dataCenter: "Crystal", region: "NA" },
+	{ name: "Goblin", dataCenter: "Crystal", region: "NA" },
+	{ name: "Malboro", dataCenter: "Crystal", region: "NA" },
+	{ name: "Mateus", dataCenter: "Crystal", region: "NA" },
+	{ name: "Zalera", dataCenter: "Crystal", region: "NA" },
+
+	// NA - Dynamis
+	{ name: "Halicarnassus", dataCenter: "Dynamis", region: "NA" },
+	{ name: "Maduin", dataCenter: "Dynamis", region: "NA" },
+	{ name: "Marilith", dataCenter: "Dynamis", region: "NA" },
+	{ name: "Seraph", dataCenter: "Dynamis", region: "NA" },
+	{ name: "Cuchulainn", dataCenter: "Dynamis", region: "NA" },
+	{ name: "Golem", dataCenter: "Dynamis", region: "NA" },
+	{ name: "Kraken", dataCenter: "Dynamis", region: "NA" },
+	{ name: "Rafflesia", dataCenter: "Dynamis", region: "NA" },
+
+	// NA - Primal
+	{ name: "Behemoth", dataCenter: "Primal", region: "NA" },
+	{ name: "Excalibur", dataCenter: "Primal", region: "NA" },
+	{ name: "Exodus", dataCenter: "Primal", region: "NA" },
+	{ name: "Famfrit", dataCenter: "Primal", region: "NA" },
+	{ name: "Hyperion", dataCenter: "Primal", region: "NA" },
+	{ name: "Lamia", dataCenter: "Primal", region: "NA" },
+	{ name: "Leviathan", dataCenter: "Primal", region: "NA" },
+	{ name: "Ultros", dataCenter: "Primal", region: "NA" },
+
+	// EU - Chaos
+	{ name: "Cerberus", dataCenter: "Chaos", region: "EU" },
+	{ name: "Louisoix", dataCenter: "Chaos", region: "EU" },
+	{ name: "Moogle", dataCenter: "Chaos", region: "EU" },
+	{ name: "Omega", dataCenter: "Chaos", region: "EU" },
+	{ name: "Phantom", dataCenter: "Chaos", region: "EU" },
+	{ name: "Ragnarok", dataCenter: "Chaos", region: "EU" },
+	{ name: "Sagittarius", dataCenter: "Chaos", region: "EU" },
+	{ name: "Spriggan", dataCenter: "Chaos", region: "EU" },
+
+	// EU - Light
+	{ name: "Alpha", dataCenter: "Light", region: "EU" },
+	{ name: "Lich", dataCenter: "Light", region: "EU" },
+	{ name: "Odin", dataCenter: "Light", region: "EU" },
+	{ name: "Phoenix", dataCenter: "Light", region: "EU" },
+	{ name: "Raiden", dataCenter: "Light", region: "EU" },
+	{ name: "Shiva", dataCenter: "Light", region: "EU" },
+	{ name: "Twintania", dataCenter: "Light", region: "EU" },
+	{ name: "Zodiark", dataCenter: "Light", region: "EU" },
+
+	// JP - Elemental
+	{ name: "Aegis", dataCenter: "Elemental", region: "JP" },
+	{ name: "Atomos", dataCenter: "Elemental", region: "JP" },
+	{ name: "Carbuncle", dataCenter: "Elemental", region: "JP" },
+	{ name: "Garuda", dataCenter: "Elemental", region: "JP" },
+	{ name: "Gungnir", dataCenter: "Elemental", region: "JP" },
+	{ name: "Kujata", dataCenter: "Elemental", region: "JP" },
+	{ name: "Tonberry", dataCenter: "Elemental", region: "JP" },
+	{ name: "Typhon", dataCenter: "Elemental", region: "JP" },
+
+	// JP - Gaia
+	{ name: "Alexander", dataCenter: "Gaia", region: "JP" },
+	{ name: "Bahamut", dataCenter: "Gaia", region: "JP" },
+	{ name: "Durandal", dataCenter: "Gaia", region: "JP" },
+	{ name: "Fenrir", dataCenter: "Gaia", region: "JP" },
+	{ name: "Ifrit", dataCenter: "Gaia", region: "JP" },
+	{ name: "Ridill", dataCenter: "Gaia", region: "JP" },
+	{ name: "Tiamat", dataCenter: "Gaia", region: "JP" },
+	{ name: "Ultima", dataCenter: "Gaia", region: "JP" },
+
+	// JP - Mana
+	{ name: "Anima", dataCenter: "Mana", region: "JP" },
+	{ name: "Asura", dataCenter: "Mana", region: "JP" },
+	{ name: "Chocobo", dataCenter: "Mana", region: "JP" },
+	{ name: "Hades", dataCenter: "Mana", region: "JP" },
+	{ name: "Ixion", dataCenter: "Mana", region: "JP" },
+	{ name: "Masamune", dataCenter: "Mana", region: "JP" },
+	{ name: "Pandaemonium", dataCenter: "Mana", region: "JP" },
+	{ name: "Titan", dataCenter: "Mana", region: "JP" },
+
+	// JP - Meteor
+	{ name: "Belias", dataCenter: "Meteor", region: "JP" },
+	{ name: "Mandragora", dataCenter: "Meteor", region: "JP" },
+	{ name: "Ramuh", dataCenter: "Meteor", region: "JP" },
+	{ name: "Shinryu", dataCenter: "Meteor", region: "JP" },
+	{ name: "Unicorn", dataCenter: "Meteor", region: "JP" },
+	{ name: "Valefor", dataCenter: "Meteor", region: "JP" },
+	{ name: "Yojimbo", dataCenter: "Meteor", region: "JP" },
+	{ name: "Zeromus", dataCenter: "Meteor", region: "JP" },
+
+	// OCE - Materia
+	{ name: "Bismarck", dataCenter: "Materia", region: "OCE" },
+	{ name: "Ravana", dataCenter: "Materia", region: "OCE" },
+	{ name: "Sephirot", dataCenter: "Materia", region: "OCE" },
+	{ name: "Sophia", dataCenter: "Materia", region: "OCE" },
+	{ name: "Zurvan", dataCenter: "Materia", region: "OCE" },
+];
 
 const ffxivLocations: {
 	name: string;
@@ -98,12 +215,19 @@ const ffxivLocations: {
 ];
 
 async function main() {
+	const servers = await prisma.server.createMany({
+		data: ffxivServers,
+		skipDuplicates: true,
+	});
+
 	const locations = await prisma.location.createMany({
 		data: ffxivLocations,
 		skipDuplicates: true,
 	});
 
-	console.log(`Seeded ${locations.count} locations.`);
+	console.log(
+		`Seeded ${servers.count} servers and ${locations.count} locations.`,
+	);
 }
 
 main()

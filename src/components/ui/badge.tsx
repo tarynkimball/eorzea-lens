@@ -1,5 +1,3 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
@@ -19,7 +17,6 @@ const badgeVariants = cva(
 				ghost:
 					"hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
 				link: "text-primary underline-offset-4 hover:underline",
-				active: "border-accent/50 bg-accent/20 text-accent",
 			},
 		},
 		defaultVariants: {
@@ -33,21 +30,29 @@ function Badge({
 	variant = "default",
 	render,
 	...props
-}: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
-	return useRender({
-		defaultTagName: "span",
-		props: mergeProps<"span">(
-			{
-				className: cn(badgeVariants({ variant }), className),
-			},
-			props,
-		),
-		render,
-		state: {
-			slot: "badge",
-			variant,
-		},
-	});
+}: React.ComponentProps<"span"> &
+	VariantProps<typeof badgeVariants> & {
+		render?: (props: React.HTMLAttributes<HTMLElement>) => React.ReactNode;
+	}) {
+	if (render) {
+		const renderProps = {
+			"data-slot": "badge",
+			"data-variant": variant,
+			className: cn(badgeVariants({ variant }), className),
+			...props,
+		};
+
+		return render(renderProps);
+	}
+
+	return (
+		<span
+			data-slot="badge"
+			data-variant={variant}
+			className={cn(badgeVariants({ variant }), className)}
+			{...props}
+		/>
+	);
 }
 
 export { Badge, badgeVariants };

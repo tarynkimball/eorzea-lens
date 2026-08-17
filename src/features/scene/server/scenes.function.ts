@@ -7,8 +7,11 @@ import {
 import type { PresignUploadRequest } from "@/features/s3/types/s3";
 import { prisma } from "@/lib/prisma.server";
 import { normalizeTag } from "@/lib/utils/tags";
-import type { CreateSceneInput } from "../types/scene";
-import { getLocations, getScenes } from "./scenes.server";
+import {
+	type CreateSceneInput,
+	validateSceneCreationInput,
+} from "../types/scene";
+import { getLocations, getScenes, getServers } from "./scenes.server";
 
 export const getScenesFn = createServerFn({ method: "GET" }).handler(
 	async () => {
@@ -41,41 +44,46 @@ export const presignImageUpload = createServerFn({ method: "POST" })
 export const createScene = createServerFn({ method: "POST" })
 	.validator((data: CreateSceneInput) => data)
 	.handler(async ({ data }) => {
-		if (!data.title.trim()) {
-			throw new Error("Title is required");
-		}
-		if (data.images.length === 0) {
-			throw new Error("At least one image is required");
-		}
-
 		const normalizedTags = data.tags
 			.map(normalizeTag)
 			.filter(Boolean)
 			.filter((tag, index, arr) => arr.indexOf(tag) === index);
 
 		try {
-			const scene = await prisma.$transaction(async (tx) => {
-				const locationId =
-					data.locationId ??
-					(
-						await tx.location.findFirst({
-							where: { name: "???" },
-							select: { id: true },
-							orderBy: { id: "asc" },
-						})
-					)?.id;
+			validateSceneCreationInput(data);
 
-				if (!locationId) {
-					throw new Error(
-						"No location found. Seed locations first or provide a locationId.",
-					);
+			const scene = await prisma.$transaction(async (tx) => {
+				const location = data.locationId
+					? await tx.location.findUnique({
+							where: { id: data.locationId },
+							select: { id: true, category: true },
+						})
+					: null;
+
+				if (!location) {
+					throw new Error("Location not found");
+				}
+
+				if (data.sceneType === "PHOTO_STUDIO") {
+					if (location.category !== "HOUSING_DISTRICT") {
+						throw new Error(
+							"Photo studio scenes must use a residential location.",
+						);
+					}
+					if (!data.serverId) {
+						throw new Error("A server is required for photo studio scenes.");
+					}
 				}
 
 				const created = await tx.scene.create({
 					data: {
 						title: data.title.trim(),
 						description: data.description?.trim() || null,
-						location: { connect: { id: locationId } },
+						sceneType: data.sceneType ?? "OVERWORLD",
+						server: data.serverId
+							? { connect: { id: data.serverId } }
+							: undefined,
+						location: { connect: { id: location.id } },
 						tags: {
 							create: normalizedTags.map((name) => ({
 								tag: {
@@ -100,6 +108,7 @@ export const createScene = createServerFn({ method: "POST" })
 					include: {
 						images: { orderBy: { order: "asc" } },
 						tags: { include: { tag: true } },
+						server: true,
 					},
 				});
 
@@ -112,6 +121,8 @@ export const createScene = createServerFn({ method: "POST" })
 				title: data.title,
 				tags: normalizedTags,
 				locationId: data.locationId,
+				sceneType: data.sceneType,
+				serverId: data.serverId,
 				error,
 			});
 			throw error instanceof Error
@@ -123,5 +134,11 @@ export const createScene = createServerFn({ method: "POST" })
 export const getLocationsFn = createServerFn({ method: "GET" }).handler(
 	async () => {
 		return await getLocations();
+	},
+);
+
+export const getServersFn = createServerFn({ method: "GET" }).handler(
+	async () => {
+		return await getServers();
 	},
 );

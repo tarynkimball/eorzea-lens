@@ -44,7 +44,6 @@ export default function Header() {
 					variant="ghost"
 					size="icon-sm"
 					onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-					title="Toggle theme"
 				>
 					<Sun className="hidden h-4 w-4 text-muted-foreground hover:text-accent transition-colors dark:block" />
 					<Moon className="block h-4 w-4 text-muted-foreground hover:text-accent transition-colors dark:hidden" />

@@ -1,20 +1,17 @@
-import * as React from "react";
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
-
-import { cn } from "@/lib/utils";
+import type * as React from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const attachmentVariants = cva(
-	"group/attachment relative flex w-fit max-w-full min-w-0 shrink-0 flex-wrap rounded-xl border bg-card text-card-foreground transition-colors focus-within:ring-1 focus-within:ring-ring/50 has-[>a,>button]:hover:bg-muted/50 data-[state=error]:border-destructive/30 data-[state=idle]:border-dashed",
+	"group/attachment relative flex w-fit max-w-full min-w-0 shrink-0 flex-wrap rounded-2xl border bg-card text-card-foreground transition-colors focus-within:ring-1 focus-within:ring-ring/30 has-[>a,>button]:hover:bg-muted/50 data-[state=error]:border-destructive/30 data-[state=idle]:border-dashed",
 	{
 		variants: {
 			size: {
 				default:
 					"gap-2 text-sm has-data-[slot=attachment-content]:px-2.5 has-data-[slot=attachment-content]:py-2 has-data-[slot=attachment-media]:p-2",
 				sm: "gap-2.5 text-xs has-data-[slot=attachment-content]:px-2 has-data-[slot=attachment-content]:py-1.5 has-data-[slot=attachment-media]:p-1.5",
-				xs: "gap-1.5 rounded-lg text-xs has-data-[slot=attachment-content]:px-1.5 has-data-[slot=attachment-content]:py-1 has-data-[slot=attachment-media]:p-1",
+				xs: "gap-1.5 rounded-xl text-xs has-data-[slot=attachment-content]:px-1.5 has-data-[slot=attachment-content]:py-1 has-data-[slot=attachment-media]:p-1",
 			},
 			orientation: {
 				horizontal: "min-w-40 items-center",
@@ -34,12 +31,14 @@ function Attachment({
 	VariantProps<typeof attachmentVariants> & {
 		state?: "idle" | "uploading" | "processing" | "error" | "done";
 	}) {
+	const resolvedOrientation = orientation ?? "horizontal";
+
 	return (
 		<div
 			data-slot="attachment"
 			data-state={state}
 			data-size={size}
-			data-orientation={orientation}
+			data-orientation={resolvedOrientation}
 			className={cn(attachmentVariants({ size, orientation }), className)}
 			{...props}
 		/>
@@ -163,22 +162,32 @@ function AttachmentTrigger({
 	className,
 	render,
 	type,
+	children,
 	...props
-}: useRender.ComponentProps<"button">) {
-	return useRender({
-		defaultTagName: "button",
-		props: mergeProps<"button">(
-			{
-				type: render ? type : (type ?? "button"),
-				className: cn("absolute inset-0 z-10 outline-none", className),
-			},
-			props,
-		),
-		render,
-		state: {
-			slot: "attachment-trigger",
-		},
-	});
+}: React.ComponentProps<"button"> & {
+	render?: (props: React.HTMLAttributes<HTMLElement>) => React.ReactNode;
+}) {
+	if (render) {
+		const renderProps = {
+			...props,
+			"data-slot": "attachment-trigger",
+			className: cn("absolute inset-0 z-10 outline-none", className),
+			children,
+		};
+
+		return render(renderProps);
+	}
+
+	return (
+		<button
+			{...props}
+			type={type ?? "button"}
+			data-slot="attachment-trigger"
+			className={cn("absolute inset-0 z-10 outline-none", className)}
+		>
+			{children}
+		</button>
+	);
 }
 
 function AttachmentGroup({ className, ...props }: React.ComponentProps<"div">) {
@@ -196,12 +205,12 @@ function AttachmentGroup({ className, ...props }: React.ComponentProps<"div">) {
 
 export {
 	Attachment,
+	AttachmentAction,
+	AttachmentActions,
+	AttachmentContent,
+	AttachmentDescription,
 	AttachmentGroup,
 	AttachmentMedia,
-	AttachmentContent,
 	AttachmentTitle,
-	AttachmentDescription,
-	AttachmentActions,
-	AttachmentAction,
 	AttachmentTrigger,
 };

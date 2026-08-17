@@ -1,19 +1,32 @@
-import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
+"use client";
 
-function Collapsible({ ...props }: CollapsiblePrimitive.Root.Props) {
-	return <CollapsiblePrimitive.Root data-slot="collapsible" {...props} />;
+import {
+	type ButtonProps,
+	DisclosurePanel as CollapsibleContentPrimitive,
+	Disclosure as CollapsiblePrimitive,
+	Button as CollapsibleTriggerPrimitive,
+	type DisclosurePanelProps,
+	type DisclosureProps,
+} from "react-aria-components";
+
+function Collapsible({ ...props }: DisclosureProps) {
+	return <CollapsiblePrimitive data-slot="collapsible" {...props} />;
 }
 
-function CollapsibleTrigger({ ...props }: CollapsiblePrimitive.Trigger.Props) {
+function CollapsibleTrigger({ ...props }: ButtonProps) {
 	return (
-		<CollapsiblePrimitive.Trigger data-slot="collapsible-trigger" {...props} />
+		<CollapsibleTriggerPrimitive
+			slot="trigger"
+			data-slot="collapsible-trigger"
+			{...props}
+		/>
 	);
 }
 
-function CollapsibleContent({ ...props }: CollapsiblePrimitive.Panel.Props) {
+function CollapsibleContent({ ...props }: DisclosurePanelProps) {
 	return (
-		<CollapsiblePrimitive.Panel data-slot="collapsible-content" {...props} />
+		<CollapsibleContentPrimitive data-slot="collapsible-content" {...props} />
 	);
 }
 
-export { Collapsible, CollapsibleTrigger, CollapsibleContent };
+export { Collapsible, CollapsibleContent, CollapsibleTrigger };

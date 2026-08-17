@@ -16,14 +16,17 @@ model User {
 }
 
 model Scene {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   title       String
   description String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  location    Location @relation(fields: [locationId], references: [id])
+  sceneType   SceneType @default(OVERWORLD)
+  serverId    Int?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  location    Location  @relation(fields: [locationId], references: [id])
   locationId  Int
 
+  server Server?    @relation(fields: [serverId], references: [id])
   images Image[]
   tags   SceneTag[]
 
@@ -74,6 +77,17 @@ model Location {
   scenes    Scene[]
 }
 
+model Server {
+  id         Int          @id @default(autoincrement())
+  name       String       @unique
+  dataCenter String
+  region     ServerRegion
+  scenes     Scene[]
+
+  @@index([region, dataCenter])
+  @@index([name])
+}
+
 enum LocationCategory {
   ZONE
   HOUSING_DISTRICT
@@ -81,6 +95,18 @@ enum LocationCategory {
   DUNGEON
   RAID
   UNKNOWN
+}
+
+enum SceneType {
+  PHOTO_STUDIO
+  OVERWORLD
+}
+
+enum ServerRegion {
+  NA
+  EU
+  JP
+  OCE
 }
 
 enum Expansion {

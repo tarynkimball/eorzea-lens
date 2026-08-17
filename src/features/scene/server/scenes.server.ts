@@ -25,7 +25,14 @@ export async function getScene(sceneId: string) {
 
 export async function getLocations() {
 	const locations = await prisma.location.findMany({
-		orderBy: { name: "desc" },
+		orderBy: { name: "asc" },
 	});
 	return locations;
+}
+
+export async function getServers() {
+	const servers = await prisma.server.findMany({
+		orderBy: [{ region: "asc" }, { name: "asc" }],
+	});
+	return servers;
 }

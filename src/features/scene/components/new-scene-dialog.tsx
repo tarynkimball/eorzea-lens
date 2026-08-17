@@ -1,45 +1,67 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
-import { Upload } from "lucide-react";
-import React, { useMemo, useState } from "react";
+import { Upload, X } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Combobox,
-	ComboboxChip,
-	ComboboxChips,
-	ComboboxChipsInput,
-	ComboboxCollection,
 	ComboboxContent,
+	ComboboxEmpty,
 	ComboboxGroup,
+	ComboboxInput,
 	ComboboxItem,
 	ComboboxLabel,
 	ComboboxList,
 	ComboboxSeparator,
-	ComboboxValue,
-	useComboboxAnchor,
 } from "@/components/ui/combobox";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+	Select,
+	SelectContent,
+	SelectGroup,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type { Location } from "@/generated/prisma/client";
 import { useLocations } from "../hooks/useLocations";
+import { useServers } from "../hooks/useServers";
 import { createScene, presignImageUpload } from "../server/scenes.function";
-import type { CreateSceneImageInput } from "../types/scene";
+import {
+	type CreateSceneImageInput,
+	type SceneType,
+	validateSceneCreationInput,
+} from "../types/scene";
 import ImageDropzone from "./image-drop-zone";
 
 export default function NewSceneDialog() {
 	const queryClient = useQueryClient();
-	const { data: locations } = useLocations();
-	console.log(locations);
+	const { data: locations = [] } = useLocations();
+	const { data: servers = [] } = useServers();
 	const [open, setOpen] = useState(false);
-
 	const [title, setTitle] = useState("");
 	const [description, setDescription] = useState("");
 	const [files, setFiles] = useState<File[]>([]);
+	const [sceneType, setSceneType] = useState<SceneType>("OVERWORLD");
+	const [locationId, setLocationId] = useState<number>(0);
+	const [serverId, setServerId] = useState<number>(0);
+	const [serverSearch, setServerSearch] = useState("");
+	const [tagInput, setTagInput] = useState("");
+	const [tags, setTags] = useState<string[]>([]);
 	const [submitting, setSubmitting] = useState(false);
 
+	const selectableLocations = useMemo(() => {
+		if (sceneType === "PHOTO_STUDIO") {
+			return locations.filter(
+				(location) => location.category === "HOUSING_DISTRICT",
+			);
+		}
+		return locations;
+	}, [locations, sceneType]);
+
 	const locationGroups = useMemo(() => {
-		const map = new Map<string, Location[]>();
+		const map = new Map<string, typeof locations>();
 		for (const item of locations) {
 			const existing = map.get(item.expansion);
 			if (existing) {
@@ -54,8 +76,41 @@ export default function NewSceneDialog() {
 		}));
 	}, [locations]);
 
+	const serverOptions = useMemo(
+		() =>
+			servers.map((server) => ({
+				...server,
+				label: `${server.name} · ${server.dataCenter} · ${server.region}`,
+			})),
+		[servers],
+	);
+
+	const matchingServer = useMemo(
+		() =>
+			serverOptions.find(
+				(server) =>
+					server.id === serverId ||
+					server.label.toLowerCase() === serverSearch.trim().toLowerCase() ||
+					server.name.toLowerCase() === serverSearch.trim().toLowerCase(),
+			) ?? null,
+		[serverId, serverOptions, serverSearch],
+	);
+
 	function handleFileSelect(files: FileList) {
 		setFiles(Array.from(files));
+	}
+
+	function addTag() {
+		const nextTag = tagInput.trim();
+		if (!nextTag) return;
+		setTags((current) =>
+			current.includes(nextTag) ? current : [...current, nextTag],
+		);
+		setTagInput("");
+	}
+
+	function removeTag(tagToRemove: string) {
+		setTags((current) => current.filter((tag) => tag !== tagToRemove));
 	}
 
 	async function uploadFile(file: File): Promise<CreateSceneImageInput> {
@@ -92,7 +147,6 @@ export default function NewSceneDialog() {
 	}
 
 	async function handleSubmit(e: React.FormEvent) {
-		//TODO: Make this a form and use react-hook-form for validation
 		e.preventDefault();
 
 		if (!title.trim()) {
@@ -104,19 +158,49 @@ export default function NewSceneDialog() {
 			return;
 		}
 
+		const selectedLocation = locations.find((item) => item.id === locationId);
+		if (sceneType === "PHOTO_STUDIO" && !selectedLocation) {
+			console.log("No residential location selected");
+			return;
+		}
+
 		setSubmitting(true);
 		try {
 			const uploadedImages = await Promise.all(files.map(uploadFile));
+			validateSceneCreationInput({
+				title,
+				description,
+				images: uploadedImages,
+				tags,
+				sceneType,
+				locationId: locationId || undefined,
+				serverId:
+					sceneType === "PHOTO_STUDIO" ? serverId || undefined : undefined,
+				locationCategory: selectedLocation?.category,
+			});
 
 			await createScene({
 				data: {
 					title: title.trim(),
 					description: description || undefined,
 					images: uploadedImages,
-					tags: [],
+					tags,
+					sceneType,
+					locationId: locationId || undefined,
+					serverId:
+						sceneType === "PHOTO_STUDIO" ? serverId || undefined : undefined,
 				},
 			}).then((_scene) => {
 				setOpen(false);
+				setTitle("");
+				setDescription("");
+				setFiles([]);
+				setSceneType("OVERWORLD");
+				setLocationId(0);
+				setServerId(0);
+				setServerSearch("");
+				setTags([]);
+				setTagInput("");
 				queryClient.invalidateQueries({ queryKey: ["scenes"] });
 			});
 		} catch (err) {
@@ -125,8 +209,6 @@ export default function NewSceneDialog() {
 			setSubmitting(false);
 		}
 	}
-
-	const anchor = useComboboxAnchor();
 
 	return (
 		<>
@@ -174,54 +256,161 @@ export default function NewSceneDialog() {
 						/>
 					</div>
 
-					{/* Tags */}
+					<div className="flex flex-col gap-1.5">
+						<label
+							htmlFor="sceneType"
+							className="text-[10px] font-sans tracking-widest uppercase text-muted-foreground"
+						>
+							Scene Type
+						</label>
+						<select
+							id="sceneType"
+							value={sceneType}
+							onChange={(e) => {
+								const nextType = e.target.value as SceneType;
+								setSceneType(nextType);
+								if (nextType === "OVERWORLD") {
+									setServerId(0);
+									setServerSearch("");
+								}
+							}}
+							className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+						>
+							<option value="OVERWORLD">Overworld</option>
+							<option value="PHOTO_STUDIO">Photo Studio</option>
+						</select>
+					</div>
+
+					<div className="flex flex-col gap-1.5">
+						<label
+							htmlFor="location"
+							className="text-[10px] font-sans tracking-widest uppercase text-muted-foreground"
+						>
+							Location
+						</label>
+						{sceneType === "OVERWORLD" ? (
+							<Combobox allowsEmptyCollection aria-label="Location">
+								<ComboboxInput placeholder="Select a zone" />
+								<ComboboxContent>
+									<ComboboxList
+										renderEmptyState={() => (
+											<ComboboxEmpty>No zone found.</ComboboxEmpty>
+										)}
+									>
+										{locationGroups.map((group, index) => (
+											<ComboboxGroup key={group.expansion} id={group.expansion}>
+												<ComboboxLabel>{group.expansion}</ComboboxLabel>
+												{group.items.map((item) => (
+													<ComboboxItem key={item.id} id={item.name}>
+														{item.name}
+													</ComboboxItem>
+												))}
+												{index < locationGroups.length - 1 && (
+													<ComboboxSeparator />
+												)}
+											</ComboboxGroup>
+										))}
+									</ComboboxList>
+								</ComboboxContent>
+							</Combobox>
+						) : (
+							<Select placeholder="Residential Locations">
+								<SelectTrigger>
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectGroup>
+										{selectableLocations.map((loc) => (
+											<SelectItem key={loc.id} id={loc.id}>
+												{loc.name}
+											</SelectItem>
+										))}
+									</SelectGroup>
+								</SelectContent>
+							</Select>
+						)}
+					</div>
+
+					{sceneType === "PHOTO_STUDIO" && (
+						<div className="flex flex-col gap-1.5">
+							<label
+								htmlFor="server"
+								className="text-[10px] font-sans tracking-widest uppercase text-muted-foreground"
+							>
+								Server <span className="text-accent">*</span>
+							</label>
+							<input
+								id="server"
+								list="server-options"
+								value={matchingServer ? matchingServer.label : serverSearch}
+								onChange={(e) => {
+									const nextValue = e.target.value;
+									setServerSearch(nextValue);
+									const nextServer = serverOptions.find(
+										(server) =>
+											server.label.toLowerCase() ===
+												nextValue.trim().toLowerCase() ||
+											server.name.toLowerCase() ===
+												nextValue.trim().toLowerCase(),
+									);
+									setServerId(nextServer?.id ?? 0);
+								}}
+								placeholder="Search server…"
+								className="h-10 rounded-md border border-input bg-background px-3 text-sm outline-none"
+							/>
+							<datalist id="server-options">
+								{serverOptions.map((server) => (
+									<option key={server.id} value={server.label} />
+								))}
+							</datalist>
+						</div>
+					)}
+
 					<div className="flex flex-col gap-3">
 						<label
-							htmlFor="tag"
+							htmlFor="tags"
 							className="text-[10px] font-sans tracking-widest uppercase text-muted-foreground"
 						>
 							Tags
 						</label>
-						{/* Custom tag input */}
-						<div className="flex gap-2">
-							<Combobox aria-label="Tags" multiple items={locationGroups}>
-								<ComboboxChips ref={anchor} className="w-full max-w-xs">
-									<ComboboxValue>
-										{(values) => (
-											<React.Fragment>
-												{values.map((value: string) => (
-													<ComboboxChip key={value}>{value}</ComboboxChip>
-												))}
-												<ComboboxChipsInput />
-											</React.Fragment>
-										)}
-									</ComboboxValue>
-								</ComboboxChips>
-								<ComboboxContent>
-									<ComboboxList>
-										{(group, index) => (
-											<ComboboxGroup key={group.value} items={group.items}>
-												<ComboboxLabel>{group.value}</ComboboxLabel>
-												<ComboboxCollection>
-													{(item) => (
-														<ComboboxItem key={item} value={item}>
-															{item}
-														</ComboboxItem>
-													)}
-												</ComboboxCollection>
-												{index < locations.length - 1 && <ComboboxSeparator />}
-											</ComboboxGroup>
-										)}
-									</ComboboxList>
-								</ComboboxContent>
-							</Combobox>
+						<div className="flex min-h-10 flex-wrap items-center gap-2 rounded-md border border-input bg-background px-2 py-2">
+							{tags.map((tag) => (
+								<div
+									key={tag}
+									className="flex items-center gap-1 rounded-sm bg-muted px-2 py-1 text-xs font-medium"
+								>
+									<span>{tag}</span>
+									<button
+										type="button"
+										onClick={() => removeTag(tag)}
+										className="inline-flex items-center justify-center rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+										aria-label={`Remove ${tag}`}
+									>
+										<X className="h-3 w-3" />
+									</button>
+								</div>
+							))}
+							<Input
+								id="tags"
+								value={tagInput}
+								onChange={(e) => setTagInput(e.target.value)}
+								onKeyDown={(e) => {
+									if (e.key === "Enter" || e.key === "," || e.key === "Tab") {
+										e.preventDefault();
+										addTag();
+									}
+								}}
+								onBlur={addTag}
+								placeholder="Add a tag"
+								className="min-w-[120px] flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0"
+							/>
 						</div>
 					</div>
 
 					<Button
 						onClick={handleSubmit}
 						className="w-full"
-						disabled={submitting}
+						isDisabled={submitting}
 					>
 						Add Scene
 					</Button>

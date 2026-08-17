@@ -1,3 +1,5 @@
+"use client";
+
 import useEmblaCarousel, {
 	type UseEmblaCarouselType,
 } from "embla-carousel-react";
@@ -115,7 +117,7 @@ function Carousel({
 				canScrollNext,
 			}}
 		>
-			<div
+			<section
 				onKeyDownCapture={handleKeyDown}
 				className={cn("relative", className)}
 				role="region"
@@ -124,7 +126,7 @@ function Carousel({
 				{...props}
 			>
 				{children}
-			</div>
+			</section>
 		</CarouselContext.Provider>
 	);
 }
@@ -150,12 +152,14 @@ function CarouselContent({ className, ...props }: React.ComponentProps<"div">) {
 	);
 }
 
-function CarouselItem({ className, ...props }: React.ComponentProps<"div">) {
+function CarouselItem({
+	className,
+	...props
+}: React.ComponentProps<"fieldset">) {
 	const { orientation } = useCarousel();
 
 	return (
-		<div
-			role="group"
+		<fieldset
 			aria-roledescription="slide"
 			data-slot="carousel-item"
 			className={cn(
@@ -188,11 +192,11 @@ function CarouselPrevious({
 					: "-top-12 left-1/2 -translate-x-1/2 rotate-90",
 				className,
 			)}
-			disabled={!canScrollPrev}
-			onClick={scrollPrev}
+			isDisabled={!canScrollPrev}
+			onPress={scrollPrev}
 			{...props}
 		>
-			<ChevronLeftIcon />
+			<ChevronLeftIcon className="cn-rtl-flip" />
 			<span className="sr-only">Previous slide</span>
 		</Button>
 	);
@@ -218,11 +222,11 @@ function CarouselNext({
 					: "-bottom-12 left-1/2 -translate-x-1/2 rotate-90",
 				className,
 			)}
-			disabled={!canScrollNext}
-			onClick={scrollNext}
+			isDisabled={!canScrollNext}
+			onPress={scrollNext}
 			{...props}
 		>
-			<ChevronRightIcon />
+			<ChevronRightIcon className="cn-rtl-flip" />
 			<span className="sr-only">Next slide</span>
 		</Button>
 	);
