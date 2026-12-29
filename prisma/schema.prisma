@@ -83,6 +83,7 @@ model Location {
   id        Int              @id @default(autoincrement())
   name      String           @unique
   category  LocationCategory
+  region    String           @default("???")
   expansion Expansion
   scenes    Scene[]
 }
