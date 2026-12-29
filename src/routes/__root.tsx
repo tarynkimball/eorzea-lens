@@ -5,7 +5,7 @@ import {
 	Scripts,
 } from "@tanstack/react-router";
 import { ThemeProvider } from "next-themes";
-import { type ReactNode, useState } from "react";
+import { createContext, type ReactNode, useState } from "react";
 import Header from "@/components/layout/Header";
 import appCss from "../styles.css?url";
 
@@ -41,7 +41,9 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 	shellComponent: RootDocument,
 });
 
+export const GallerySearch = createContext("");
 function RootDocument({ children }: { children: ReactNode }) {
+	const [searchQuery, setSearchQuery] = useState("");
 	const [queryClient] = useState(() => new QueryClient());
 	return (
 		<html lang="en" suppressHydrationWarning>
@@ -51,8 +53,14 @@ function RootDocument({ children }: { children: ReactNode }) {
 			<body className="flex flex-1 overflow-hidden flex-col">
 				<QueryClientProvider client={queryClient}>
 					<ThemeProvider attribute="class" defaultTheme="dark">
-						<Header />
-						{children}
+						<a
+							href="#gallery"
+							className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-background focus:p-3"
+						>
+							Skip to gallery
+						</a>
+						<Header searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
+						<GallerySearch value={searchQuery}>{children}</GallerySearch>
 					</ThemeProvider>
 				</QueryClientProvider>
 				<Scripts />

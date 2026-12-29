@@ -1,14 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { useContext, useState } from "react";
+import { GalleryFilters } from "@/features/scene/components/gallery-filters";
 import LightboxPhoto from "@/features/scene/components/lightbox-photo";
 import PhotoCard from "@/features/scene/components/photo-card";
+import {
+	matchesRules,
+	nextRuleId,
+	type Rule,
+	toggleTagRule,
+} from "@/features/scene/gallery-filters";
 import { scenesQueryOptions, useScenes } from "@/features/scene/hooks/useScene";
 import type { SceneWithRelations } from "@/features/scene/types/scene";
+import { zoneTerms } from "@/features/scene/zones";
+import { GallerySearch } from "./__root";
 
 export const Route = createFileRoute("/")({
-	// loader: async () => getScenesFn(),
 	loader: async ({ context: { queryClient } }) => {
 		await queryClient.ensureQueryData(scenesQueryOptions());
 	},
@@ -17,46 +23,64 @@ export const Route = createFileRoute("/")({
 
 function Home() {
 	const { data: scenes } = useScenes();
-	const [activeTags, setActiveTags] = useState<string[]>([]);
-	//TODO: implement searching in the hook +api
-	const [searchQuery, _] = useState("");
+
+	const [rules, setRules] = useState<Rule[]>([]);
+
+	const searchQuery = useContext(GallerySearch).trim().toLowerCase();
 	const [lightboxPhoto, setLightboxPhoto] = useState<SceneWithRelations | null>(
 		null,
 	);
 
-	const toggleTag = (tag: string) =>
-		setActiveTags((prev) =>
-			prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
-		);
-
-	const filteredScenes = scenes.filter((scene) => {
-		const q = searchQuery.toLowerCase();
-		const matchesSearch =
-			!q ||
-			scene.title.toLowerCase().includes(q) ||
-			scene.description?.toLowerCase().includes(q);
-		return matchesSearch;
-	});
+	const toggleTag = (tag: string, location = false) =>
+		setRules((current) => {
+			if (!location) return toggleTagRule(current, tag);
+			const existing = current.find(
+				(r) => r.field === "Location" && r.operator === "is" && r.value === tag,
+			);
+			return existing
+				? current.filter((r) => r !== existing)
+				: [
+						...current,
+						{
+							field: "Location",
+							operator: "is",
+							value: tag,
+							id: nextRuleId(current),
+						},
+					];
+		});
+	const filteredScenes =
+		!searchQuery && !rules.length
+			? scenes
+			: scenes.filter((scene) => {
+					if (!matchesRules(scene, rules)) return false;
+					if (!searchQuery) return true;
+					const contains = (value: string | null) =>
+						value?.toLowerCase().includes(searchQuery);
+					return (
+						[
+							scene.title,
+							scene.description,
+							scene.author,
+							scene.addressText,
+							...zoneTerms(scene.location),
+						].some(contains) || scene.tags.some(({ tag }) => contains(tag.name))
+					);
+				});
 	return (
-		<main className="flex-1 overflow-y-auto">
+		<main id="gallery" tabIndex={-1} className="flex-1 overflow-y-auto">
+			<h1 className="sr-only">Eorzea Lens photography gallery</h1>
 			<div className="max-w-7xl mx-auto px-6 pt-6 pb-16">
-				<div className="flex items-center gap-2 mb-5">
-					<p className="text-muted-foreground/70 text-xs">
+				<div className="flex flex-wrap items-center gap-2 mb-5">
+					<GalleryFilters scenes={scenes} rules={rules} onChange={setRules} />
+					<p
+						role="status"
+						aria-atomic="true"
+						className="order-first text-muted-foreground text-xs"
+					>
 						{filteredScenes.length} screenshot
 						{filteredScenes.length !== 1 ? "s" : ""}
 					</p>
-					{activeTags.length > 0 && (
-						<>
-							<Separator orientation="vertical" className="h-3 opacity-30" />
-							<div className="flex flex-wrap gap-1">
-								{activeTags.map((t) => (
-									<Badge key={t} variant="active" className="text-[10px]">
-										{t}
-									</Badge>
-								))}
-							</div>
-						</>
-					)}
 				</div>
 
 				{/* Grid */}
@@ -66,7 +90,7 @@ function Home() {
 						<p className="font-(family-name:--font-heading) text-base tracking-widest uppercase text-muted-foreground">
 							No screenshots found
 						</p>
-						<p className="text-muted-foreground/60 text-sm">
+						<p className="text-muted-foreground text-sm">
 							Try adjusting your filters or search
 						</p>
 					</div>
