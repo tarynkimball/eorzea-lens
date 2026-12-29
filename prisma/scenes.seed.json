@@ -1,0 +1,57 @@
+[
+  {
+    "id": "fe6258f7-ecda-52ca-8b12-40d33db78045",
+    "title": "A Swing by the Sea",
+    "location": {
+      "kind": "zone",
+      "locationId": "thavnair",
+      "mapId": "thavnair-main",
+      "x": 15.0,
+      "y": 31.7
+    },
+    "locationName": "Thavnair",
+    "addressText": "Thavnair · X 15.0 · Y 31.7",
+    "tags": [],
+    "notes": "Frame the horizon between the two palm trunks.",
+    "credit": null,
+    "author": "Demo Photographer",
+    "publishedAt": "2026-12-15T15:30:00Z",
+    "photos": [
+      {
+        "id": "40b2bf01-d3ea-5013-a0a9-38566d0fc2c7",
+        "alt": "A wooden swing between two palms facing the sea.",
+        "thumbUrl": "/media/40b2bf01-d3ea-5013-a0a9-38566d0fc2c7/seed-v1/thumb.webp",
+        "displayUrl": "/media/40b2bf01-d3ea-5013-a0a9-38566d0fc2c7/seed-v1/display.webp"
+      }
+    ]
+  },
+  {
+    "id": "7f99da7e-ece9-53ce-a9a3-c0a742951d3d",
+    "title": "Under the Violet Canopy",
+    "location": {
+      "kind": "zone",
+      "locationId": "elpis",
+      "mapId": "elpis-main",
+      "x": 16.7,
+      "y": 34.8
+    },
+    "locationName": "Elpis",
+    "addressText": "Elpis · X 16.7 · Y 34.8",
+    "tags": [
+      "Purple",
+      "Blossoms"
+    ],
+    "notes": "Step back to fit the twisting trunk and the canopy.",
+    "credit": null,
+    "author": "Demo Photographer",
+    "publishedAt": "2026-12-15T14:15:00Z",
+    "photos": [
+      {
+        "id": "da481569-fc32-57b3-9842-eec8473c3028",
+        "alt": "A flowering purple tree above a grassy slope.",
+        "thumbUrl": "/media/da481569-fc32-57b3-9842-eec8473c3028/seed-v1/thumb.webp",
+        "displayUrl": "/media/da481569-fc32-57b3-9842-eec8473c3028/seed-v1/display.webp"
+      }
+    ]
+  }
+]

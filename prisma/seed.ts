@@ -4,6 +4,7 @@ import type {
 	ServerRegion,
 } from "@/generated/prisma/browser";
 import prisma from "../src/lib/prisma.server";
+import { seedScenes } from "./scenes.seed";
 
 const ffxivServers: {
 	name: string;
@@ -225,6 +226,7 @@ async function main() {
 		skipDuplicates: true,
 	});
 
+	 await seedScenes(prisma, process.argv.includes("--reset-samples"));
 	console.log(
 		`Seeded ${servers.count} servers and ${locations.count} locations.`,
 	);

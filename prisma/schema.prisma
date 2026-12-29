@@ -19,6 +19,14 @@ model Scene {
   id          String    @id @default(cuid())
   title       String
   description String?
+  author      String?
+  credit      String?
+  addressText String?
+  locationKey String?
+  locationKind String?
+  mapId       String?
+  x           Float?
+  y           Float?
   sceneType   SceneType @default(OVERWORLD)
   serverId    Int?
   createdAt   DateTime  @default(now())
@@ -40,6 +48,7 @@ model Image {
   mimeType  String // e.g. "image/png" — needed for S3 Content-Type on upload/serve
   size      Int // bytes, useful for validation/limits
   altText   String?
+  thumbUrl  String?
   order     Int      @default(0)
   createdAt DateTime @default(now())
 
@@ -59,6 +68,7 @@ model Tag {
 }
 
 model SceneTag {
+  label   String?
   sceneId String
   tagId   String
 
