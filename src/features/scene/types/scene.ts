@@ -1,7 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 
 export type SceneType = "PHOTO_STUDIO" | "OVERWORLD";
-export type ServerRegion = "NA" | "EU" | "JP";
 
 export interface CreateSceneImageInput {
 	key: string;
@@ -9,13 +8,6 @@ export interface CreateSceneImageInput {
 	mimeType: string;
 	size: number;
 	altText?: string;
-}
-
-export interface ServerRecord {
-	id: number;
-	name: string;
-	dataCenter: string;
-	region: ServerRegion;
 }
 
 export interface CreateSceneInput {
@@ -27,6 +19,11 @@ export interface CreateSceneInput {
 	locationId?: number;
 	serverId?: number;
 }
+
+export const validateStudioLocation = (category?: string): void => {
+	if (category && category !== "HOUSING_DISTRICT")
+		throw new Error("Photo studio scenes must use a residential location.");
+};
 
 export function validateSceneCreationInput(
 	data: CreateSceneInput & { locationCategory?: string },
@@ -41,9 +38,7 @@ export function validateSceneCreationInput(
 		throw new Error("Location is required");
 	}
 	if (data.sceneType === "PHOTO_STUDIO") {
-		if (data.locationCategory && data.locationCategory !== "HOUSING_DISTRICT") {
-			throw new Error("Photo studio scenes must use a residential location.");
-		}
+		validateStudioLocation(data.locationCategory);
 		if (!data.serverId) {
 			throw new Error("A server is required for photo studio scenes.");
 		}

@@ -1,7 +1,7 @@
 import { Moon, Search, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useState } from "react";
-import NewSceneDialog from "@/features/scene/components/new-scene-dialog";
+import { NewSceneDialog } from "@/features/scene/components/new-scene-dialog";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Separator } from "../ui/separator";

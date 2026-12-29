@@ -6,19 +6,21 @@ import {
 } from "@/features/s3/server/s3";
 import type { PresignUploadRequest } from "@/features/s3/types/s3";
 import { prisma } from "@/lib/prisma.server";
-import { normalizeTag } from "@/lib/utils/tags";
+import { uniqueTags } from "@/lib/utils/tags";
 import {
 	type CreateSceneInput,
 	validateSceneCreationInput,
+	validateStudioLocation,
 } from "../types/scene";
-import { getLocations, getScenes, getServers } from "./scenes.server";
+import {
+	getLocations,
+	getScenes,
+	getServers,
+	getTagNames,
+} from "./scenes.server";
 
-export const getScenesFn = createServerFn({ method: "GET" }).handler(
-	async () => {
-		const scenes = await getScenes();
-
-		return scenes;
-	},
+export const getScenesFn = createServerFn({ method: "GET" }).handler(() =>
+	getScenes(),
 );
 
 export const presignImageUpload = createServerFn({ method: "POST" })
@@ -44,15 +46,11 @@ export const presignImageUpload = createServerFn({ method: "POST" })
 export const createScene = createServerFn({ method: "POST" })
 	.validator((data: CreateSceneInput) => data)
 	.handler(async ({ data }) => {
-		const normalizedTags = data.tags
-			.map(normalizeTag)
-			.filter(Boolean)
-			.filter((tag, index, arr) => arr.indexOf(tag) === index);
-
+		const normalizedTags = uniqueTags(data.tags);
 		try {
 			validateSceneCreationInput(data);
 
-			const scene = await prisma.$transaction(async (tx) => {
+			return await prisma.$transaction(async (tx) => {
 				const location = data.locationId
 					? await tx.location.findUnique({
 							where: { id: data.locationId },
@@ -64,18 +62,9 @@ export const createScene = createServerFn({ method: "POST" })
 					throw new Error("Location not found");
 				}
 
-				if (data.sceneType === "PHOTO_STUDIO") {
-					if (location.category !== "HOUSING_DISTRICT") {
-						throw new Error(
-							"Photo studio scenes must use a residential location.",
-						);
-					}
-					if (!data.serverId) {
-						throw new Error("A server is required for photo studio scenes.");
-					}
-				}
-
-				const created = await tx.scene.create({
+				if (data.sceneType === "PHOTO_STUDIO")
+					validateStudioLocation(location.category);
+				return tx.scene.create({
 					data: {
 						title: data.title.trim(),
 						description: data.description?.trim() || null,
@@ -111,11 +100,7 @@ export const createScene = createServerFn({ method: "POST" })
 						server: true,
 					},
 				});
-
-				return created;
 			});
-
-			return scene;
 		} catch (error) {
 			console.error("createScene failed", {
 				title: data.title,
@@ -131,14 +116,14 @@ export const createScene = createServerFn({ method: "POST" })
 		}
 	});
 
-export const getLocationsFn = createServerFn({ method: "GET" }).handler(
-	async () => {
-		return await getLocations();
-	},
+export const getLocationsFn = createServerFn({ method: "GET" }).handler(() =>
+	getLocations(),
 );
 
-export const getServersFn = createServerFn({ method: "GET" }).handler(
-	async () => {
-		return await getServers();
-	},
+export const getServersFn = createServerFn({ method: "GET" }).handler(() =>
+	getServers(),
+);
+
+export const getTagNamesFn = createServerFn({ method: "GET" }).handler(() =>
+	getTagNames(),
 );

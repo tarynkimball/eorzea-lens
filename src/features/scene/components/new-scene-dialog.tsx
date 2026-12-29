@@ -1,18 +1,21 @@
 "use client";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Upload, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Upload } from "lucide-react";
+import { type ReactElement, useMemo, useState } from "react";
+import { useFilter } from "react-aria-components";
+import { useForm } from "react-hook-form";
+import z from "zod";
 import { Button } from "@/components/ui/button";
 import {
 	Combobox,
-	ComboboxContent,
 	ComboboxEmpty,
 	ComboboxGroup,
+	ComboboxInlineContent,
 	ComboboxInput,
 	ComboboxItem,
 	ComboboxLabel,
 	ComboboxList,
-	ComboboxSeparator,
 } from "@/components/ui/combobox";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -25,32 +28,80 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { tagOptions } from "../hooks/tag-options";
 import { useLocations } from "../hooks/useLocations";
+import { scenesQueryOptions } from "../hooks/useScene";
 import { useServers } from "../hooks/useServers";
 import { createScene, presignImageUpload } from "../server/scenes.function";
-import {
-	type CreateSceneImageInput,
-	type SceneType,
-	validateSceneCreationInput,
-} from "../types/scene";
-import ImageDropzone from "./image-drop-zone";
+import { groupServers } from "../server-groups";
+import type { CreateSceneImageInput, SceneType } from "../types/scene";
+import { groupZones, zoneTerms } from "../zones";
+import { ImageDropzone } from "./image-drop-zone";
+import { ScreenshotThumbnail } from "./screenshot-thumbnail";
+import { TagInput } from "./tag-input";
 
-export default function NewSceneDialog() {
+const labelClassName =
+	"text-[10px] font-sans tracking-widest uppercase text-muted-foreground";
+const pickerClassName =
+	"scene-picker h-10 w-full rounded-md bg-background dark:bg-background [&>input]:pl-3 [&_button]:border-0 [&_button]:bg-transparent [&_svg]:text-foreground";
+
+const sceneSchema = z
+	.object({
+		title: z.string().trim().min(1, "Title is required"),
+		description: z.string(),
+		sceneType: z.enum(["OVERWORLD", "PHOTO_STUDIO"]),
+		locationId: z.number().positive("Select a location"),
+		serverId: z.number(),
+		files: z
+			.array(z.object({ id: z.string(), file: z.file() }))
+			.min(1, "Select at least one image"),
+	})
+	.refine((data) => data.sceneType !== "PHOTO_STUDIO" || data.serverId > 0, {
+		path: ["serverId"],
+		message: "Select a server",
+	});
+type SceneForm = z.infer<typeof sceneSchema>;
+
+export function NewSceneDialog(): ReactElement {
+	const {
+		register,
+		handleSubmit,
+		setValue,
+		watch,
+		reset,
+		setError,
+		formState: { errors, isSubmitting },
+	} = useForm<SceneForm>({
+		shouldFocusError: false,
+		resolver: zodResolver(sceneSchema),
+		defaultValues: {
+			title: "",
+			description: "",
+			sceneType: "OVERWORLD",
+			locationId: 0,
+			serverId: 0,
+			files: [],
+		},
+	});
+	const [sceneType, locationId, files, serverId] = watch([
+		"sceneType",
+		"locationId",
+		"files",
+		"serverId",
+	]);
+	const pickerProps = (name: "locationId" | "serverId") => ({
+		isRequired: true,
+		isInvalid: !!errors[name],
+		selectedKey: (name === "locationId" ? locationId : serverId) || null,
+		onSelectionChange: (key: string | number | null) =>
+			setValue(name, Number(key), { shouldValidate: true }),
+	});
 	const queryClient = useQueryClient();
 	const { data: locations = [] } = useLocations();
 	const { data: servers = [] } = useServers();
 	const [open, setOpen] = useState(false);
-	const [title, setTitle] = useState("");
-	const [description, setDescription] = useState("");
-	const [files, setFiles] = useState<File[]>([]);
-	const [sceneType, setSceneType] = useState<SceneType>("OVERWORLD");
-	const [locationId, setLocationId] = useState<number>(0);
-	const [serverId, setServerId] = useState<number>(0);
-	const [serverSearch, setServerSearch] = useState("");
-	const [tagInput, setTagInput] = useState("");
-	const [tags, setTags] = useState<string[]>([]);
-	const [submitting, setSubmitting] = useState(false);
 
+	const [tags, setTags] = useState<string[]>([]);
 	const selectableLocations = useMemo(() => {
 		if (sceneType === "PHOTO_STUDIO") {
 			return locations.filter(
@@ -60,58 +111,63 @@ export default function NewSceneDialog() {
 		return locations;
 	}, [locations, sceneType]);
 
+	// Filter before grouping so opening the full list and typing never mixes
+	// React Aria section nodes with React Stately's filtered childNodes objects.
+	const [zoneQuery, setZoneQuery] = useState("");
+	const { contains } = useFilter({ sensitivity: "base" });
 	const locationGroups = useMemo(() => {
-		const map = new Map<string, typeof locations>();
-		for (const item of locations) {
-			const existing = map.get(item.expansion);
-			if (existing) {
-				existing.push(item);
-			} else {
-				map.set(item.expansion, [item]);
-			}
-		}
-		return Array.from(map.entries()).map(([expansion, items]) => ({
-			expansion,
-			items,
-		}));
-	}, [locations]);
-
-	const serverOptions = useMemo(
-		() =>
-			servers.map((server) => ({
-				...server,
-				label: `${server.name} · ${server.dataCenter} · ${server.region}`,
-			})),
+		return groupZones(
+			locations.filter((item) =>
+				zoneTerms(item).some((term) => contains(term, zoneQuery.trim())),
+			),
+		);
+	}, [locations, zoneQuery, contains]);
+	const regionCodes = useMemo(
+		() => new Set(servers.map((server) => server.region.toLowerCase())),
 		[servers],
 	);
+	const [serverQuery, setServerQuery] = useState("");
+	const serverGroups = useMemo(() => {
+		const term = serverQuery.trim().toLowerCase();
+		const options = servers
+			.map((server) => ({
+				...server,
+				label: `${server.name} · ${server.dataCenter} · ${server.region}`,
+			}))
+			.filter((server) =>
+				regionCodes.has(term)
+					? server.region.toLowerCase() === term
+					: server.label.toLowerCase().includes(term),
+			);
+		return Array.from(groupServers(options), ([id, items]) => ({ id, items }));
+	}, [servers, regionCodes, serverQuery]);
 
-	const matchingServer = useMemo(
-		() =>
-			serverOptions.find(
-				(server) =>
-					server.id === serverId ||
-					server.label.toLowerCase() === serverSearch.trim().toLowerCase() ||
-					server.name.toLowerCase() === serverSearch.trim().toLowerCase(),
-			) ?? null,
-		[serverId, serverOptions, serverSearch],
-	);
+	const handleFileSelect = (selection: File[]) => {
+		const additions = selection
+			.filter((file) => file.type.startsWith("image/"))
+			.map((file) => ({ id: crypto.randomUUID(), file }));
+		if (!additions.length) return;
+		setValue("files", [...files, ...additions], { shouldValidate: true });
+	};
 
-	function handleFileSelect(files: FileList) {
-		setFiles(Array.from(files));
-	}
+	const moveFile = (id: string, to: number) => {
+		const from = files.findIndex((item) => item.id === id);
+		if (isSubmitting || from < 0 || from === to || to < 0 || to >= files.length)
+			return;
+		const next = files.slice();
+		const [moved] = next.splice(from, 1);
+		next.splice(to, 0, moved);
+		setValue("files", next, { shouldDirty: true });
+	};
 
-	function addTag() {
-		const nextTag = tagInput.trim();
-		if (!nextTag) return;
-		setTags((current) =>
-			current.includes(nextTag) ? current : [...current, nextTag],
+	const removeFile = (id: string) => {
+		setValue(
+			"files",
+			files.filter((item) => item.id !== id),
+			{ shouldValidate: true },
 		);
-		setTagInput("");
-	}
-
-	function removeTag(tagToRemove: string) {
-		setTags((current) => current.filter((tag) => tag !== tagToRemove));
-	}
+		document.getElementById("images")?.focus();
+	};
 
 	async function uploadFile(file: File): Promise<CreateSceneImageInput> {
 		try {
@@ -146,276 +202,300 @@ export default function NewSceneDialog() {
 		}
 	}
 
-	async function handleSubmit(e: React.FormEvent) {
-		e.preventDefault();
+	const submit = handleSubmit(
+		async ({ files, serverId, ...scene }) => {
+			try {
+				const images = await Promise.all(
+					files.map(({ file }) => uploadFile(file)),
+				);
+				await createScene({
+					data: {
+						...scene,
+						images,
+						tags,
+						serverId: scene.sceneType === "PHOTO_STUDIO" ? serverId : undefined,
+					},
+				});
+				reset();
 
-		if (!title.trim()) {
-			console.log("No title");
-			return;
-		}
-		if (files.length === 0) {
-			console.log("No Files selected");
-			return;
-		}
-
-		const selectedLocation = locations.find((item) => item.id === locationId);
-		if (sceneType === "PHOTO_STUDIO" && !selectedLocation) {
-			console.log("No residential location selected");
-			return;
-		}
-
-		setSubmitting(true);
-		try {
-			const uploadedImages = await Promise.all(files.map(uploadFile));
-			validateSceneCreationInput({
-				title,
-				description,
-				images: uploadedImages,
-				tags,
-				sceneType,
-				locationId: locationId || undefined,
-				serverId:
-					sceneType === "PHOTO_STUDIO" ? serverId || undefined : undefined,
-				locationCategory: selectedLocation?.category,
-			});
-
-			await createScene({
-				data: {
-					title: title.trim(),
-					description: description || undefined,
-					images: uploadedImages,
-					tags,
-					sceneType,
-					locationId: locationId || undefined,
-					serverId:
-						sceneType === "PHOTO_STUDIO" ? serverId || undefined : undefined,
-				},
-			}).then((_scene) => {
-				setOpen(false);
-				setTitle("");
-				setDescription("");
-				setFiles([]);
-				setSceneType("OVERWORLD");
-				setLocationId(0);
-				setServerId(0);
-				setServerSearch("");
 				setTags([]);
-				setTagInput("");
-				queryClient.invalidateQueries({ queryKey: ["scenes"] });
-			});
-		} catch (err) {
-			console.error("Scene creation failed", err);
-		} finally {
-			setSubmitting(false);
-		}
-	}
+				void queryClient.invalidateQueries({ queryKey: tagOptions.queryKey });
+				setOpen(false);
+				await queryClient.invalidateQueries({
+					queryKey: scenesQueryOptions().queryKey,
+				});
+			} catch {
+				setError("root", {
+					message:
+						"Could not save the scene. Check your connection and try again.",
+				});
+			}
+		},
+		(invalid) => {
+			const target = invalid.files
+				? "images"
+				: invalid.title
+					? "title"
+					: invalid.locationId
+						? "location"
+						: "server";
+			document.getElementById(target)?.focus();
+		},
+	);
+	const errorMessage =
+		errors.files?.message ??
+		errors.title?.message ??
+		errors.locationId?.message ??
+		errors.serverId?.message ??
+		errors.root?.message;
 
 	return (
 		<>
-			<Button size="sm" onClick={() => setOpen(true)}>
+			<Button size="sm" aria-haspopup="dialog" onPress={() => setOpen(true)}>
 				<Upload className="h-3.5 w-3.5" /> Upload
 			</Button>
-			<Dialog
-				isOpen={open}
-				onOpenChange={setOpen}
-				showCloseButton={false}
-				className="max-w-2xl max-h-[92vh] overflow-y-auto p-0"
+			<div
+				className="contents"
+				onPaste={(event) => {
+					const images = Array.from(event.clipboardData.files);
+					if (images.some((file) => file.type.startsWith("image/"))) {
+						event.preventDefault();
+						handleFileSelect(images);
+					}
+				}}
 			>
-				<DialogHeader className="px-6 pt-6 pb-4">
-					<DialogTitle>Upload Screenshot</DialogTitle>
-				</DialogHeader>
-				<div className="px-6 pb-6 flex flex-col gap-5">
-					<ImageDropzone onFilesSelected={handleFileSelect} />
-					<div className="flex flex-col gap-1.5">
-						<label
-							htmlFor="title"
-							className="text-[10px] font-sans tracking-widest uppercase text-muted-foreground"
-						>
-							Title <span className="text-accent">*</span>
-						</label>
-						<Input
-							id="title"
-							type="text"
-							value={title}
-							onChange={(e) => setTitle(e.target.value)}
-						/>
-					</div>
-
-					<div className="flex flex-col gap-1.5">
-						<label
-							htmlFor="description"
-							className="text-[10px] font-sans tracking-widest uppercase text-muted-foreground"
-						>
-							Description
-						</label>
-						<Textarea
-							id="description"
-							placeholder="Describe the location, lighting conditions, tips for other photographers…"
-							value={description}
-							onChange={(e) => setDescription(e.target.value)}
-						/>
-					</div>
-
-					<div className="flex flex-col gap-1.5">
-						<label
-							htmlFor="sceneType"
-							className="text-[10px] font-sans tracking-widest uppercase text-muted-foreground"
-						>
-							Scene Type
-						</label>
-						<select
-							id="sceneType"
-							value={sceneType}
-							onChange={(e) => {
-								const nextType = e.target.value as SceneType;
-								setSceneType(nextType);
-								if (nextType === "OVERWORLD") {
-									setServerId(0);
-									setServerSearch("");
-								}
-							}}
-							className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-						>
-							<option value="OVERWORLD">Overworld</option>
-							<option value="PHOTO_STUDIO">Photo Studio</option>
-						</select>
-					</div>
-
-					<div className="flex flex-col gap-1.5">
-						<label
-							htmlFor="location"
-							className="text-[10px] font-sans tracking-widest uppercase text-muted-foreground"
-						>
-							Location
-						</label>
-						{sceneType === "OVERWORLD" ? (
-							<Combobox allowsEmptyCollection aria-label="Location">
-								<ComboboxInput placeholder="Select a zone" />
-								<ComboboxContent>
-									<ComboboxList
-										renderEmptyState={() => (
-											<ComboboxEmpty>No zone found.</ComboboxEmpty>
-										)}
-									>
-										{locationGroups.map((group, index) => (
-											<ComboboxGroup key={group.expansion} id={group.expansion}>
-												<ComboboxLabel>{group.expansion}</ComboboxLabel>
-												{group.items.map((item) => (
-													<ComboboxItem key={item.id} id={item.name}>
-														{item.name}
-													</ComboboxItem>
-												))}
-												{index < locationGroups.length - 1 && (
-													<ComboboxSeparator />
-												)}
-											</ComboboxGroup>
-										))}
-									</ComboboxList>
-								</ComboboxContent>
-							</Combobox>
-						) : (
-							<Select placeholder="Residential Locations">
-								<SelectTrigger>
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectGroup>
-										{selectableLocations.map((loc) => (
-											<SelectItem key={loc.id} id={loc.id}>
-												{loc.name}
-											</SelectItem>
-										))}
-									</SelectGroup>
-								</SelectContent>
-							</Select>
-						)}
-					</div>
-
-					{sceneType === "PHOTO_STUDIO" && (
-						<div className="flex flex-col gap-1.5">
-							<label
-								htmlFor="server"
-								className="text-[10px] font-sans tracking-widest uppercase text-muted-foreground"
+				<Dialog
+					isOpen={open}
+					onOpenChange={setOpen}
+					className="max-w-2xl max-h-[92vh] overflow-y-auto p-0"
+				>
+					<DialogHeader className="px-6 pt-6 pb-4">
+						<DialogTitle>Upload Screenshot</DialogTitle>
+					</DialogHeader>
+					<div className="px-6 pb-6 flex flex-col gap-5">
+						<ImageDropzone onFilesSelected={handleFileSelect} />
+						<span role="status" className="sr-only">
+							{files.length} {files.length === 1 ? "screenshot" : "screenshots"}{" "}
+							selected. {files.length > 0 && `Cover: ${files[0].file.name}`}
+						</span>
+						{files.length > 0 && (
+							<ul
+								aria-label="Selected screenshots"
+								className="grid grid-cols-2 gap-3 sm:grid-cols-4"
 							>
-								Server <span className="text-accent">*</span>
-							</label>
-							<input
-								id="server"
-								list="server-options"
-								value={matchingServer ? matchingServer.label : serverSearch}
-								onChange={(e) => {
-									const nextValue = e.target.value;
-									setServerSearch(nextValue);
-									const nextServer = serverOptions.find(
-										(server) =>
-											server.label.toLowerCase() ===
-												nextValue.trim().toLowerCase() ||
-											server.name.toLowerCase() ===
-												nextValue.trim().toLowerCase(),
-									);
-									setServerId(nextServer?.id ?? 0);
-								}}
-								placeholder="Search server…"
-								className="h-10 rounded-md border border-input bg-background px-3 text-sm outline-none"
-							/>
-							<datalist id="server-options">
-								{serverOptions.map((server) => (
-									<option key={server.id} value={server.label} />
+								{files.map(({ id, file }, index) => (
+									<ScreenshotThumbnail
+										key={id}
+										id={id}
+										index={index}
+										count={files.length}
+										disabled={isSubmitting}
+										onMove={moveFile}
+										file={file}
+										onRemove={() => removeFile(id)}
+									/>
 								))}
-							</datalist>
-						</div>
-					)}
-
-					<div className="flex flex-col gap-3">
-						<label
-							htmlFor="tags"
-							className="text-[10px] font-sans tracking-widest uppercase text-muted-foreground"
-						>
-							Tags
-						</label>
-						<div className="flex min-h-10 flex-wrap items-center gap-2 rounded-md border border-input bg-background px-2 py-2">
-							{tags.map((tag) => (
-								<div
-									key={tag}
-									className="flex items-center gap-1 rounded-sm bg-muted px-2 py-1 text-xs font-medium"
-								>
-									<span>{tag}</span>
-									<button
-										type="button"
-										onClick={() => removeTag(tag)}
-										className="inline-flex items-center justify-center rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
-										aria-label={`Remove ${tag}`}
-									>
-										<X className="h-3 w-3" />
-									</button>
-								</div>
-							))}
+							</ul>
+						)}
+						<div className="flex flex-col gap-1.5">
+							<label htmlFor="title" className={labelClassName}>
+								Title <span className="text-accent">*</span>
+							</label>
 							<Input
-								id="tags"
-								value={tagInput}
-								onChange={(e) => setTagInput(e.target.value)}
-								onKeyDown={(e) => {
-									if (e.key === "Enter" || e.key === "," || e.key === "Tab") {
-										e.preventDefault();
-										addTag();
+								id="title"
+								required
+								aria-invalid={!!errors.title}
+								type="text"
+								{...register("title")}
+							/>
+						</div>
+
+						<div className="flex flex-col gap-1.5">
+							<label htmlFor="description" className={labelClassName}>
+								Description
+							</label>
+							<Textarea
+								id="description"
+								placeholder="Describe the location, lighting conditions, tips for other photographers…"
+								{...register("description")}
+							/>
+						</div>
+
+						<div className="flex flex-col gap-1.5">
+							<label htmlFor="sceneType" className={labelClassName}>
+								Scene Type
+							</label>
+							<select
+								id="sceneType"
+								value={sceneType}
+								onChange={(e) => {
+									const nextType = e.target.value as SceneType;
+									setValue("sceneType", nextType);
+									setValue("locationId", 0);
+									if (nextType === "OVERWORLD") {
+										setValue("serverId", 0);
 									}
 								}}
-								onBlur={addTag}
-								placeholder="Add a tag"
-								className="min-w-[120px] flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0"
-							/>
+								className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+							>
+								<option value="OVERWORLD">Overworld</option>
+								<option value="PHOTO_STUDIO">Photo Studio</option>
+							</select>
 						</div>
-					</div>
 
-					<Button
-						onClick={handleSubmit}
-						className="w-full"
-						isDisabled={submitting}
-					>
-						Add Scene
-					</Button>
-				</div>
-			</Dialog>
+						<div className="flex flex-col gap-1.5">
+							<label htmlFor="location" className={labelClassName}>
+								Location{" "}
+								<span aria-hidden="true" className="text-accent">
+									*
+								</span>
+							</label>
+							{sceneType === "OVERWORLD" ? (
+								<Combobox
+									className="relative"
+									items={locationGroups}
+									onOpenChange={(open, trigger) => {
+										if (!open || trigger === "manual") setZoneQuery("");
+									}}
+									{...pickerProps("locationId")}
+									allowsEmptyCollection
+									aria-label="Location"
+								>
+									<ComboboxInput
+										id="location"
+										placeholder="Select a zone"
+										onInput={(event) => setZoneQuery(event.currentTarget.value)}
+										className={pickerClassName}
+									/>
+									<ComboboxInlineContent>
+										<section
+											aria-label="Location suggestions"
+											className="max-h-[inherit]"
+										>
+											<ComboboxList
+												className="max-h-52"
+												renderEmptyState={() => (
+													<ComboboxEmpty>No zone found.</ComboboxEmpty>
+												)}
+											>
+												{(group: (typeof locationGroups)[number]) => (
+													<ComboboxGroup
+														key={group.id}
+														className="border-b border-border last:border-0"
+														id={group.id}
+													>
+														<ComboboxLabel>{group.id}</ComboboxLabel>
+														{group.items.map((item) => (
+															<ComboboxItem key={item.id} id={item.id}>
+																{item.name}
+															</ComboboxItem>
+														))}
+													</ComboboxGroup>
+												)}
+											</ComboboxList>
+										</section>
+									</ComboboxInlineContent>
+								</Combobox>
+							) : (
+								<Select
+									aria-label="Residential location"
+									{...pickerProps("locationId")}
+									placeholder="Residential Locations"
+								>
+									<SelectTrigger
+										id="location"
+										className="data-[size=default]:h-10 rounded-md bg-background pl-3 dark:bg-background [&_svg]:text-foreground"
+									>
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectGroup>
+											{selectableLocations.map((loc) => (
+												<SelectItem key={loc.id} id={loc.id}>
+													{loc.name}
+												</SelectItem>
+											))}
+										</SelectGroup>
+									</SelectContent>
+								</Select>
+							)}
+						</div>
+
+						{sceneType === "PHOTO_STUDIO" && (
+							<div className="flex flex-col gap-1.5">
+								<label htmlFor="server" className={labelClassName}>
+									Server <span className="text-accent">*</span>
+								</label>
+								<Combobox
+									className="relative"
+									aria-label="Server"
+									menuTrigger="focus"
+									allowsEmptyCollection
+									{...pickerProps("serverId")}
+									items={serverGroups}
+									onOpenChange={(open, trigger) => {
+										if (!open || trigger === "manual") setServerQuery("");
+									}}
+								>
+									<ComboboxInput
+										id="server"
+										onInput={(event) =>
+											setServerQuery(event.currentTarget.value)
+										}
+										className={pickerClassName}
+										placeholder="Search server, data center, or region…"
+									/>
+									<ComboboxInlineContent>
+										<section
+											aria-label="Server suggestions"
+											className="max-h-[inherit]"
+										>
+											<ComboboxList
+												className="max-h-52"
+												renderEmptyState={() => (
+													<ComboboxEmpty>No servers found.</ComboboxEmpty>
+												)}
+											>
+												{({
+													id: label,
+													items: worlds,
+												}: (typeof serverGroups)[number]) => (
+													<ComboboxGroup
+														key={label}
+														id={label}
+														className="border-b border-border last:border-0"
+													>
+														<ComboboxLabel>{label}</ComboboxLabel>
+														{worlds.map((server) => (
+															<ComboboxItem
+																key={server.id}
+																id={server.id}
+																textValue={server.label}
+															>
+																{server.name}
+															</ComboboxItem>
+														))}
+													</ComboboxGroup>
+												)}
+											</ComboboxList>
+										</section>
+									</ComboboxInlineContent>
+								</Combobox>
+							</div>
+						)}
+
+						<TagInput tags={tags} onChange={setTags} />
+						{errorMessage && <p role="alert">{errorMessage}</p>}
+						<Button
+							onPress={() => void submit()}
+							className="w-full"
+							isDisabled={isSubmitting}
+						>
+							{isSubmitting ? "Saving scene…" : "Add Scene"}
+						</Button>
+					</div>
+				</Dialog>
+			</div>
 		</>
 	);
 }

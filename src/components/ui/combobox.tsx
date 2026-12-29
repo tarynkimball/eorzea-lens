@@ -23,6 +23,7 @@ import {
 	type ListBoxProps,
 	ListBoxSection as ListBoxSectionPrimitive,
 	type ListBoxSectionProps,
+	PopoverContext,
 	Popover as PopoverPrimitive,
 	Separator as SeparatorPrimitive,
 	type SeparatorProps,
@@ -102,25 +103,93 @@ function ComboboxInput({
 	showTrigger?: boolean;
 	showClear?: boolean;
 }) {
+	const state = React.useContext(ComboBoxStateContext);
+	const inputRef = React.useRef<HTMLInputElement>(null);
+
+	// Keep the text box as the keyboard target while the suggestions mount.
+	React.useLayoutEffect(() => {
+		const input = inputRef.current;
+		if (!state?.isOpen || !input) return;
+		input.focus({ preventScroll: true });
+		const dialog = input.closest('[data-slot="dialog-content"]');
+		const group = input.closest('[data-slot="input-group"]');
+		if (dialog && group) {
+			const bounds = dialog.getBoundingClientRect();
+			const field = group.getBoundingClientRect();
+			const below = bounds.bottom - field.bottom;
+			group.toggleAttribute(
+				"data-open-above",
+				below < 220 && field.top - bounds.top > below,
+			);
+		}
+	}, [state?.isOpen]);
+
 	return (
 		<InputGroup className={cn("w-auto", className)}>
-			<InputGroupInput disabled={disabled} {...props} />
+			<InputGroupInput
+				onKeyDownCapture={(event) => {
+					if (
+						state?.isOpen &&
+						event.key === "Escape" &&
+						!event.nativeEvent.isComposing
+					) {
+						event.stopPropagation();
+						event.preventDefault();
+						state.toggle();
+					}
+				}}
+				ref={inputRef}
+				disabled={disabled}
+				{...props}
+			/>
 			<InputGroupAddon align="inline-end">
 				{showTrigger && (
-					<InputGroupButton
-						size="icon-xs"
-						variant="ghost"
+					<button
+						type="button"
+						tabIndex={-1}
 						data-slot="combobox-trigger"
-						className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent [&_svg:not([class*='size-'])]:size-4"
-						isDisabled={disabled}
+						aria-label={
+							state?.isOpen ? "Close suggestions" : "Open suggestions"
+						}
+						aria-expanded={state?.isOpen}
+						aria-haspopup="listbox"
+						disabled={disabled}
+						className="grid size-6 cursor-pointer place-items-center rounded-md group-has-data-[slot=combobox-clear]/input-group:hidden"
+						onMouseDown={(event) => event.preventDefault()}
+						onClick={() => {
+							inputRef.current?.focus({ preventScroll: true });
+							state?.toggle(null, "manual");
+						}}
 					>
 						<ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />
-					</InputGroupButton>
+					</button>
 				)}
 				{showClear && <ComboboxClear isDisabled={disabled} />}
 			</InputGroupAddon>
 			{children}
 		</InputGroup>
+	);
+}
+
+// Keep the list inside the dialog's focus scope. The collection builder also
+// renders these children without a state provider to register the options.
+function ComboboxInlineContent({
+	children,
+}: {
+	children: React.ReactNode;
+}): React.ReactElement | null {
+	const state = React.useContext(ComboBoxStateContext);
+	const popover = React.useContext(PopoverContext);
+	if (!state) return <>{children}</>;
+	if (!state.isOpen) return null;
+	return (
+		<section
+			ref={popover && "ref" in popover ? popover.ref : undefined}
+			data-slot="combobox-content"
+			className="absolute inset-x-0 top-full z-50 mt-1.5 [[data-open-above]+&]:top-auto [[data-open-above]+&]:bottom-full [[data-open-above]+&]:mb-1.5 overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10"
+		>
+			{children}
+		</section>
 	);
 }
 
@@ -358,6 +427,7 @@ export {
 	ComboboxContent,
 	ComboboxEmpty,
 	ComboboxGroup,
+	ComboboxInlineContent,
 	ComboboxInput,
 	ComboboxItem,
 	ComboboxLabel,
