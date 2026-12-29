@@ -26,10 +26,9 @@ import { Dialog } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { DialogTitle, Dialog as Modal } from "@/components/ui/dialog";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
-import type { FilterScene } from "../gallery-filters";
+import type { GalleryChoices } from "../gallery-filters";
 import {
 	fields,
-	fieldValues,
 	nextRuleId,
 	operators,
 	type Rule,
@@ -38,7 +37,7 @@ import {
 	toggleTagRule,
 } from "../gallery-filters";
 import { groupServers } from "../server-groups";
-import { groupZones, zoneTerms } from "../zones";
+import { expansions, groupZones, zoneTerms } from "../zones";
 
 const icons = {
 	Location: MapPin,
@@ -123,7 +122,7 @@ const fieldIcon = (field: TextRule["field"]) => {
 };
 
 type Props = {
-	scenes: FilterScene[];
+	choices: GalleryChoices;
 	rules: Rule[];
 	onChange: (rules: Rule[]) => void;
 };
@@ -156,7 +155,7 @@ type ValuesProps = Props & {
 };
 function Values({
 	field,
-	scenes,
+	choices,
 	rules,
 	onChange,
 	select,
@@ -168,49 +167,45 @@ function Values({
 	const tags = field === "Tag";
 	const selected = rules.find((r) => r.field === "Tags")?.values ?? [];
 	const needle = term.toLowerCase();
+	const zones = useMemo(
+		() => new Map(choices.locations.map((zone) => [zone.name, zone])),
+		[choices.locations],
+	);
 	const groups = useMemo(() => {
-		if (field === "Location") {
-			const zones = new Map(
-				scenes.map(({ location }) => [location.name, location]),
-			);
-			return groupZones(
-				[...zones.values()].filter((zone) =>
-					zoneTerms(zone).some((value) => value.toLowerCase().includes(needle)),
-				),
-			).map(({ id, items }) => ({
+		if (field === "Location")
+			return groupZones(choices.locations).map(({ id, items }) => ({
 				label: id,
 				options: items.map((item) => item.name),
 			}));
-		}
+		if (field === "Server")
+			return Array.from(groupServers(choices.servers), ([label, items]) => ({
+				label,
+				options: items.map((item) => item.name),
+			}));
 		if (field === "Region")
 			return [{ label: "", options: ["NA", "EU", "OCE", "JP"] }];
-		if (field === "Server") {
-			const worlds = new Map(
-				scenes.flatMap(({ server }) =>
-					server ? [[server.name, server] as const] : [],
-				),
-			);
-			return Array.from(
-				groupServers([...worlds.values()]),
-				([label, items]) => ({
-					label,
-					options: items.map((item) => item.name),
-				}),
-			);
-		}
-		const names = [
-			...new Set(scenes.flatMap((scene) => fieldValues(scene, field))),
-		].sort((a, b) => a.localeCompare(b));
+		const values = {
+			"Zone region": choices.locations.map((zone) => zone.region),
+			Expansion: choices.locations.map((zone) => expansions[zone.expansion][0]),
+			"Data center": choices.servers.map((server) => server.dataCenter),
+			"Scene type": choices.sceneTypes,
+			Tag: choices.tags,
+			Author: choices.authors,
+			Title: [],
+			Description: [],
+		}[field];
+		const names = [...new Set(values)].sort((a, b) => a.localeCompare(b));
 		return [{ label: "", options: tags ? ["", ...names] : names }];
-	}, [field, scenes, tags, needle]);
+	}, [choices, field, tags]);
 	const matches = groups
 		.map(({ label, options }) => ({
 			label,
-			values: options.filter(
-				(v) =>
-					field === "Location" ||
-					(v || "No tags").toLowerCase().includes(needle),
-			),
+			values: options.filter((v) => {
+				const zone = field === "Location" ? zones.get(v) : undefined;
+				return zone
+					? zoneTerms(zone).some((term) => term.toLowerCase().includes(needle))
+					: (v || "No tags").toLowerCase().includes(needle);
+			}),
 		}))
 		.filter((group) => group.values.length);
 	const apply = (value: string, operator: TextRule["operator"]) => {

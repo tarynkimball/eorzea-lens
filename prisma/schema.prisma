@@ -39,6 +39,7 @@ model Scene {
   tags   SceneTag[]
 
   @@index([title])
+  @@index([createdAt, id])
 }
 
 model Image {

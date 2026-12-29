@@ -1,12 +1,14 @@
 import { Moon, Search, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-
+import { memo } from "react";
 import { NewSceneDialog } from "@/features/scene/components/new-scene-dialog";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Separator } from "../ui/separator";
 
-export default function Header({
+const UploadDialog = memo(NewSceneDialog);
+
+export function Header({
 	searchQuery,
 	setSearchQuery,
 }: {
@@ -63,7 +65,7 @@ export default function Header({
 					<Sun className="hidden h-4 w-4 text-muted-foreground hover:text-accent transition-colors dark:block" />
 					<Moon className="block h-4 w-4 text-muted-foreground hover:text-accent transition-colors dark:hidden" />
 				</Button>
-				<NewSceneDialog />
+				<UploadDialog />
 			</div>
 		</header>
 	);
