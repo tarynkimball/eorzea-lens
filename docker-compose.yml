@@ -1,4 +1,46 @@
 services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://eorzealens:eorzealens@postgres:5432/eorzealens
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+      S3_BUCKET_NAME: scenes
+      # The browser uses these URLs directly, including the signed host.
+      S3_ENDPOINT: http://localhost:9000
+      S3_PUBLIC_BASE_URL: http://localhost:9000/scenes
+    ports:
+      - "127.0.0.1:3000:3000"
+    develop:
+      watch:
+        - action: sync
+          path: ./src
+          target: /app/src
+          ignore:
+            - generated/
+            - routeTree.gen.ts
+        - action: rebuild
+          path: ./prisma
+        - action: rebuild
+          path: ./prisma.config.ts
+        - action: rebuild
+          path: ./package.json
+        - action: rebuild
+          path: ./package-lock.json
+        - action: rebuild
+          path: ./vite.config.ts
+        - action: rebuild
+          path: ./tsconfig.json
+
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -43,7 +85,7 @@ services:
     entrypoint: >
       /bin/sh -c "
       mc alias set local http://minio:9000 minioadmin minioadmin &&
-      (mc mb local/scenes || true) &&
+      mc mb --ignore-existing local/scenes &&
       mc anonymous set download local/scenes &&
       echo 'MinIO bucket \"scenes\" is ready.'
       "

@@ -14,72 +14,34 @@ I have plans to hook up auth and deploy on a server so this could be a community
 - **Server/runtime**: Nitro/TanStack Start server functions
 - **Dev tools**: Biome, TypeScript, Prisma CLI
 
-## Requirements
+## Run locally with Docker
 
-- Node.js 20+ (or compatible with npm@11)
-- npm
-- Docker and Docker Compose (for local PostgreSQL + MinIO)
-- A PostgreSQL database
-- An AWS S3-compatible bucket or MinIO instance
-
-## Required environment variables
-
-Create a `.env` file in the project root with at least the following values:
-
-```env
-DATABASE_URL=postgresql://dbuser:dbpass@localhost:5432/dbname
-AWS_REGION=us-east-1
-S3_BUCKET_NAME=
-AWS_ACCESS_KEY_ID=
-AWS_SECRET_ACCESS_KEY=
-S3_ENDPOINT=http://localhost:9000
-S3_PUBLIC_BASE_URL=http://localhost:9000/scenes
-```
-
-- `S3_ENDPOINT` is required for MinIO or other non-AWS S3-compatible services.
-- `S3_PUBLIC_BASE_URL` can override the default public URL used for uploaded objects.
-
-## Install and run locally
-
-1. Install dependencies:
-
-```bash
-npm install
-```
-
-2. Generate the Prisma client:
-
-```bash
-npm run db:generate
-```
-
-3. Apply database migrations:
-
-```bash
-npm run db:migrate
-```
-
-4. Seed the database (optional, but useful for initial data):
-
-```bash
-npm run db:seed
-```
-
-5. Start the dev server:
+Install Docker with Compose Watch support and Node 24 with npm 11. Start Docker, then run this from the repository root.
 
 ```bash
 npm run dev
 ```
 
-7. Open the app in your browser at:
+Open [Eorzea Lens](http://localhost:3000) when Vite reports ready. The first build installs dependencies and generates Prisma Client inside the app image. No host `npm ci` or `.env` is required for this command.
 
-```text
-http://localhost:5173
-```
+- Compose starts PostgreSQL and MinIO, then prepares the public-read `scenes` bucket.
+- The app applies pending migrations and seeds missing servers and locations before starting Vite.
+- Compose Watch syncs edits under `src/` for hot reload and rebuilds for dependency, Prisma and config changes. Add a migration for schema changes.
+- Press Ctrl+C to stop the stack. Run `npm run dev:down` to remove containers and the network. Named volumes retain database records and images.
+
+The stack binds only to loopback. Keep ports 3000, 5432, 9000 and 9001 free. Use `localhost` for the app so browser uploads match the MinIO CORS origin.
+
+| Service | Local access |
+| --- | --- |
+| PostgreSQL | `postgresql://eorzealens:eorzealens@localhost:5432/eorzealens` |
+| MinIO API | `http://localhost:9000` |
+| [MinIO console](http://localhost:9001) | Use `minioadmin` for both username and password |
+
+These credentials are for local development only. Compose supplies the app environment directly. For host-side Prisma commands, install dependencies with `npm ci` and set `DATABASE_URL` to the local address above. Use `sample.env` as a reference for running outside Docker.
 
 ## Useful scripts
 
-- `npm run dev` — start the local Vite dev server
+- `npm run dev` — start the full development stack with live reload
 - `npm run build` — build the app for production
 - `npm run preview` — preview the production build
 - `npm run typecheck` — run TypeScript checks
@@ -103,3 +65,54 @@ http://localhost:5173
 - The app requires a valid `DATABASE_URL` to start.
 - If you use a local S3-compatible service, set `S3_ENDPOINT` and the standard AWS credentials.
 - Prisma is configured to use PostgreSQL via `@prisma/adapter-pg`.
+
+## Automated tests
+
+Use Node 24 and npm 11. From a clean checkout, run these commands in Bash.
+The placeholder URL lets Prisma generate types without connecting to a database.
+
+```bash
+npm ci
+DATABASE_URL=postgresql://localhost:5432/unused npm run db:generate
+npx playwright install chromium
+npm test
+npm run typecheck
+```
+
+On Linux hosts missing browser libraries, use `npx playwright install --with-deps chromium`.
+Repeat the browser installation after updating Playwright.
+
+| Command | What runs |
+| --- | --- |
+| `npm test` | Both Vitest projects once |
+| `npm run test:unit` | Node tests in `src/**/*.test.ts` |
+| `npm run test:component` | Headless Chromium tests in `src/**/*.test.tsx` |
+| `npm run test:watch` | Both projects with automatic reruns |
+
+Keep tests beside the source files. Use local fixtures and callbacks so the suites
+run without the dev server, PostgreSQL or MinIO. GitHub Actions runs both suites
+and TypeScript checks on pull requests and pushes to `main`.
+
+## Sample photography locations
+
+The Docker startup seed imports the two scenes from `prisma/scenes.seed.json`.
+The typed importer in `prisma/scenes.seed.ts` checks both image paths under
+`public/media/`. Cards use thumbnails and the lightbox uses display images.
+The swing in Thavnair intentionally has no tags.
+
+With the stack running, restore missing samples without changing existing scenes:
+
+```bash
+docker compose exec app npm run db:seed
+```
+
+To replace the sample scenes with their original JSON values, including their
+photos and tag links, run the following command. It discards edits to those two
+sample IDs only. Other scenes and uploaded objects are untouched.
+
+```bash
+docker compose exec app npm run db:seed -- -- --reset-samples
+```
+
+Restart `npm run dev` after changing public media so the image picks up the files.
+Refresh the gallery after a manual seed.

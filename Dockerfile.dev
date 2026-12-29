@@ -1,0 +1,12 @@
+FROM node:24-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY prisma ./prisma
+COPY prisma.config.ts tsconfig.json vite.config.ts ./
+RUN DATABASE_URL=postgresql://localhost:5432/unused npm run db:generate
+COPY public ./public
+COPY src ./src
+CMD ["sh", "-ec", "npx prisma migrate deploy && npm run db:seed && exec node_modules/.bin/vite dev --host 0.0.0.0 --port 3000 --strictPort"]
