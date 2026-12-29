@@ -7,7 +7,7 @@ I have plans to hook up auth and deploy on a server so this could be a community
 ## Tech stack
 
 - **Frontend**: React 19, Vite, TypeScript
-- **UI**: Tailwind CSS, shadcn/ui, lucide-react, cmdk, react-aria-components
+- **UI**: Tailwind CSS, shadcn/ui, lucide-react, react-aria-components
 - **Routing & data**: @tanstack/react-router, @tanstack/react-query, @tanstack/react-start
 - **Database**: Prisma, PostgreSQL
 - **Storage**: AWS S3-compatible uploads using @aws-sdk/client-s3 and s3-request-presigner

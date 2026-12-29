@@ -1,30 +1,20 @@
 "use client";
-
-import { CheckIcon, ChevronDownIcon, SearchIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import type * as React from "react";
 import {
 	Button as ButtonPrimitive,
 	composeRenderProps,
-	Header as HeaderPrimitive,
 	ListBoxItem as ListBoxItemPrimitive,
 	ListBox as ListBoxPrimitive,
 	type ListBoxProps,
 	ListBoxSection as ListBoxSectionPrimitive,
 	Popover as PopoverPrimitive,
-	SearchField,
-	type SearchFieldProps,
 	type ListBoxSectionProps as SelectGroupProps,
 	Select as SelectPrimitive,
 	type SelectProps,
 	SelectValue as SelectValuePrimitive,
 	type SelectValueProps,
-	Separator as SeparatorPrimitive,
 } from "react-aria-components";
-import {
-	InputGroup,
-	InputGroupAddon,
-	InputGroupInput,
-} from "@/components/ui/input-group";
 import { cn } from "@/lib/utils";
 
 function Select<T extends object, M extends "single" | "multiple" = "single">({
@@ -174,40 +164,6 @@ function SelectList<T extends object>({
 	);
 }
 
-function SelectInput({ className, ...props }: SearchFieldProps) {
-	return (
-		<SearchField
-			{...props}
-			autoFocus
-			data-slot="select-input-wrapper"
-			className={cn("p-1 pb-0", className)}
-		>
-			<InputGroup>
-				<InputGroupInput
-					data-slot="select-input"
-					className="[&::-webkit-search-cancel-button]:hidden"
-				/>
-				<InputGroupAddon>
-					<SearchIcon className="size-4 shrink-0 opacity-50" />
-				</InputGroupAddon>
-			</InputGroup>
-		</SearchField>
-	);
-}
-
-function SelectLabel({
-	className,
-	...props
-}: React.ComponentProps<typeof HeaderPrimitive>) {
-	return (
-		<HeaderPrimitive
-			data-slot="select-label"
-			className={cn("px-1.5 py-1 text-xs text-muted-foreground", className)}
-			{...props}
-		/>
-	);
-}
-
 function SelectItem({
 	className,
 	children,
@@ -237,43 +193,11 @@ function SelectItem({
 	);
 }
 
-function SelectSeparator({
-	className,
-	...props
-}: React.ComponentProps<typeof SeparatorPrimitive>) {
-	return (
-		<SeparatorPrimitive
-			data-slot="select-separator"
-			className={cn("pointer-events-none -mx-1 my-1 h-px bg-border", className)}
-			{...props}
-		/>
-	);
-}
-
-function SelectEmpty({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="select-empty"
-			className={cn(
-				"hidden w-full justify-center py-2 text-center text-sm text-muted-foreground group-data-empty/select-list:flex",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
 export {
 	Select,
 	SelectContent,
-	SelectEmpty,
 	SelectGroup,
-	SelectInput,
 	SelectItem,
-	SelectLabel,
-	SelectList,
-	SelectPopover,
-	SelectSeparator,
 	SelectTrigger,
 	SelectValue,
 };

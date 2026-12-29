@@ -1,12 +1,8 @@
 "use client";
-
 import { XIcon } from "lucide-react";
 import type * as React from "react";
 import {
 	Dialog as DialogPrimitive,
-	type DialogProps as DialogPrimitiveProps,
-	DialogTrigger as DialogTriggerPrimitive,
-	type DialogTriggerProps as DialogTriggerPrimitiveProps,
 	Heading,
 	ModalOverlay as ModalOverlayPrimitive,
 	type ModalOverlayProps as ModalOverlayPrimitiveProps,
@@ -14,10 +10,6 @@ import {
 } from "react-aria-components";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-
-function DialogTrigger({ ...props }: DialogTriggerPrimitiveProps) {
-	return <DialogTriggerPrimitive data-slot="dialog-trigger" {...props} />;
-}
 
 function DialogClose({
 	className,
@@ -111,29 +103,6 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
 	);
 }
 
-function DialogFooter({
-	className,
-	showCloseButton = false,
-	children,
-	...props
-}: React.ComponentProps<"div"> & {
-	showCloseButton?: boolean;
-}) {
-	return (
-		<div
-			data-slot="dialog-footer"
-			className={cn(
-				"-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
-				className,
-			)}
-			{...props}
-		>
-			{children}
-			{showCloseButton && <DialogClose variant="outline">Close</DialogClose>}
-		</div>
-	);
-}
-
 function DialogTitle({
 	className,
 	...props
@@ -151,31 +120,4 @@ function DialogTitle({
 	);
 }
 
-function DialogDescription({
-	className,
-	...props
-}: Omit<React.ComponentProps<"div">, "slot">) {
-	return (
-		<div
-			data-slot="dialog-description"
-			className={cn(
-				"text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
-export {
-	Dialog,
-	DialogClose,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogOverlay,
-	type DialogPrimitiveProps,
-	DialogTitle,
-	DialogTrigger,
-	type DialogTriggerPrimitiveProps,
-};
+export { Dialog, DialogHeader, DialogTitle };

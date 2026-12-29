@@ -1,14 +1,10 @@
 "use client";
-
-import type * as React from "react";
 import {
 	DialogTrigger,
 	type DialogTriggerProps,
-	Heading,
 	Popover as PopoverPrimitive,
 	type PopoverProps as PopoverPrimitiveProps,
 } from "react-aria-components";
-
 import { cn } from "@/lib/utils";
 
 function PopoverTrigger({ children, ...props }: DialogTriggerProps) {
@@ -43,46 +39,4 @@ function Popover({
 	);
 }
 
-function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="popover-header"
-			className={cn("flex flex-col gap-0.5 text-sm", className)}
-			{...props}
-		/>
-	);
-}
-
-function PopoverTitle({
-	className,
-	...props
-}: React.ComponentProps<typeof Heading>) {
-	return (
-		<Heading
-			data-slot="popover-title"
-			className={cn("font-medium", className)}
-			{...props}
-		/>
-	);
-}
-
-function PopoverDescription({
-	className,
-	...props
-}: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="popover-description"
-			className={cn("text-muted-foreground", className)}
-			{...props}
-		/>
-	);
-}
-
-export {
-	Popover,
-	PopoverDescription,
-	PopoverHeader,
-	PopoverTitle,
-	PopoverTrigger,
-};
+export { Popover, PopoverTrigger };

@@ -1,14 +1,10 @@
 "use client";
-
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 import {
 	Button as ButtonPrimitive,
 	type ButtonProps as ButtonPrimitiveProps,
-	Link as LinkPrimitive,
-	type LinkProps as LinkPrimitiveProps,
 } from "react-aria-components";
-
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
@@ -69,24 +65,4 @@ function Button({
 	);
 }
 
-function LinkButton({
-	className,
-	variant = "default",
-	size = "default",
-	...props
-}: Omit<LinkPrimitiveProps, "className"> &
-	VariantProps<typeof buttonVariants> & {
-		className?: string;
-	}) {
-	return (
-		<LinkPrimitive
-			data-slot="button"
-			data-variant={variant}
-			data-size={size}
-			className={cn(buttonVariants({ variant, size, className }))}
-			{...props}
-		/>
-	);
-}
-
-export { Button, buttonVariants, LinkButton };
+export { Button };
