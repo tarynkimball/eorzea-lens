@@ -9,6 +9,7 @@
 		"dev": "docker compose up --build --watch app",
 		"dev:down": "docker compose down",
 		"build": "vite build",
+		"lint": "biome check src prisma/*.ts vite.config.ts vitest.config.ts prisma.config.ts",
 		"start": "node .output/server/index.mjs",
 		"preview": "vite preview",
 		"typecheck": "tsc --noEmit",

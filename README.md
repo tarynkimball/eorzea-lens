@@ -29,6 +29,8 @@ Open [Eorzea Lens](http://localhost:3000) when Vite reports ready. The first bui
 - Compose Watch syncs edits under `src/` for hot reload and rebuilds for dependency, Prisma and config changes. Add a migration for schema changes.
 - Press Ctrl+C to stop the stack. Run `npm run dev:down` to remove containers and the network. Named volumes retain database records and images.
 
+Compose uses the project name to identify its data volumes. When renaming an existing checkout, set `COMPOSE_PROJECT_NAME` in the local `.env` to the original project name before starting Compose. For example, use `COMPOSE_PROJECT_NAME=gpose-browser` for a checkout previously named `gpose-browser`.
+
 The stack binds only to loopback. Keep ports 3000, 5432, 9000 and 9001 free. Use `localhost` for the app so browser uploads match the MinIO CORS origin.
 
 | Service | Local access |
@@ -90,8 +92,7 @@ Repeat the browser installation after updating Playwright.
 | `npm run test:watch` | Both projects with automatic reruns |
 
 Keep tests beside the source files. Use local fixtures and callbacks so the suites
-run without the dev server, PostgreSQL or MinIO. GitHub Actions runs both suites
-and TypeScript checks on pull requests and pushes to `main`.
+run without the dev server, PostgreSQL or MinIO. GitHub Actions runs `npm run lint`, both test suites, TypeScript checks and a production build on every push and pull request.
 
 ## Sample photography locations
 

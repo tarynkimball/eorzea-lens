@@ -6,6 +6,7 @@
 		"useIgnoreFile": true
 	},
 	"files": {
+		"includes": ["**", "!!src/generated", "!!src/routeTree.gen.ts"],
 		"ignoreUnknown": false
 	},
 	"formatter": {
