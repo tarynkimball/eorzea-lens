@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import { GalleryFilters } from "@/features/scene/components/gallery-filters";
-import LightboxPhoto from "@/features/scene/components/lightbox-photo";
-import PhotoCard from "@/features/scene/components/photo-card";
+import { LightboxPhoto } from "@/features/scene/components/lightbox-photo";
+import { PhotoCard } from "@/features/scene/components/photo-card";
 import {
 	matchesRules,
 	nextRuleId,
@@ -31,6 +31,13 @@ function Home() {
 		null,
 	);
 
+	const activeTags = rules.flatMap((rule) =>
+		rule.field === "Tags"
+			? rule.values
+			: rule.field === "Location" && rule.operator === "is"
+				? [rule.value]
+				: [],
+	);
 	const toggleTag = (tag: string, location = false) =>
 		setRules((current) => {
 			if (!location) return toggleTagRule(current, tag);
@@ -101,6 +108,7 @@ function Home() {
 								key={scene.id}
 								scene={scene}
 								onOpen={() => setLightboxPhoto(scene)}
+								activeTags={activeTags}
 								onTagClick={toggleTag}
 							/>
 						))}
@@ -113,6 +121,7 @@ function Home() {
 						setIsOpen={(open) => {
 							if (!open) setLightboxPhoto(null);
 						}}
+						activeTags={activeTags}
 						onTagClick={toggleTag}
 					/>
 				)}

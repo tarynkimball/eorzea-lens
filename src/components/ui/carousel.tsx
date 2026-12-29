@@ -57,11 +57,16 @@ function Carousel({
 		},
 		plugins,
 	);
+	const [position, setPosition] = React.useState("");
 	const [canScrollPrev, setCanScrollPrev] = React.useState(false);
 	const [canScrollNext, setCanScrollNext] = React.useState(false);
 
 	const onSelect = React.useCallback((api: CarouselApi) => {
 		if (!api) return;
+		const total = api.scrollSnapList().length;
+		setPosition(
+			total > 1 ? `Image ${api.selectedScrollSnap() + 1} of ${total}` : "",
+		);
 		setCanScrollPrev(api.canScrollPrev());
 		setCanScrollNext(api.canScrollNext());
 	}, []);
@@ -99,7 +104,8 @@ function Carousel({
 		api.on("select", onSelect);
 
 		return () => {
-			api?.off("select", onSelect);
+			api.off("reInit", onSelect);
+			api.off("select", onSelect);
 		};
 	}, [api, onSelect]);
 
@@ -120,12 +126,13 @@ function Carousel({
 			<section
 				onKeyDownCapture={handleKeyDown}
 				className={cn("relative", className)}
-				role="region"
-				aria-roledescription="carousel"
 				data-slot="carousel"
 				{...props}
 			>
 				{children}
+				<span role="status" className="sr-only">
+					{position}
+				</span>
 			</section>
 		</CarouselContext.Provider>
 	);
@@ -192,7 +199,7 @@ function CarouselPrevious({
 					: "-top-12 left-1/2 -translate-x-1/2 rotate-90",
 				className,
 			)}
-			isDisabled={!canScrollPrev}
+			aria-disabled={!canScrollPrev}
 			onPress={scrollPrev}
 			{...props}
 		>
@@ -222,7 +229,7 @@ function CarouselNext({
 					: "-bottom-12 left-1/2 -translate-x-1/2 rotate-90",
 				className,
 			)}
-			isDisabled={!canScrollNext}
+			aria-disabled={!canScrollNext}
 			onPress={scrollNext}
 			{...props}
 		>

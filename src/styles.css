@@ -116,3 +116,34 @@ body {
 ::-webkit-scrollbar-thumb:hover {
 	background: oklch(from var(--accent) l c h / 0.45);
 }
+
+/* Keep keyboard focus visible on native controls and React Aria triggers. */
+:is(button, a, input, textarea, select, [role="button"]):focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+[data-slot="card"] > button:focus-visible {
+	outline-offset: -3px;
+}
+
+/* Show focus on the whole field, including its chevron or tags. */
+.scene-tags:focus-within,
+.scene-picker:has(> input:focus) {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 1px var(--accent);
+}
+.scene-tags > input:focus,
+.scene-picker > input:focus {
+	outline: none;
+}
+.scene-picker:has(> input[aria-activedescendant]) {
+	border-color: var(--input);
+	box-shadow: none;
+}
+.scene-picker button:focus-visible svg {
+	color: var(--accent);
+}
+[data-slot="combobox-item"][data-focus-visible] {
+	background-color: var(--accent);
+	color: var(--accent-foreground);
+}

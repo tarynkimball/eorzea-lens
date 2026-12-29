@@ -6,38 +6,38 @@ import {
 	CarouselNext,
 	CarouselPrevious,
 } from "@/components/ui/carousel";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
-import type { SceneWithRelations } from "../types/scene";
+import { sceneImageAlt } from "../image-alt";
+import { SceneLabels, type SceneLabelsProps } from "./scene-labels";
 
-export default function LightboxPhoto({
+export function LightboxPhoto({
 	scene,
+	activeTags,
 	onTagClick,
 	isOpen,
 	setIsOpen,
-}: {
-	scene: SceneWithRelations;
-	onTagClick: (tag: string) => void;
-	isOpen: boolean;
-	setIsOpen: (open: boolean) => void;
-}) {
+}: SceneLabelsProps & { isOpen: boolean; setIsOpen: (open: boolean) => void }) {
 	return (
 		<Dialog
 			isOpen={isOpen}
 			onOpenChange={setIsOpen}
 			showCloseButton={false}
-			className="max-w-4xl w-full p-0 overflow-hidden"
+			className="max-w-4xl w-full max-h-[92vh] p-0 overflow-y-auto"
 		>
-			<div className="grid grid-cols-[1fr_280px]">
+			<div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_280px]">
 				<div className="bg-black flex items-center justify-center min-h-80">
 					{isOpen && (
-						<Carousel className="w-full">
+						<Carousel aria-label="Scene photos" className="w-full">
 							<CarouselContent>
-								{scene.images.map((img, _index) => (
-									<CarouselItem key={img.id}>
+								{scene.images.map((img, index) => (
+									<CarouselItem
+										aria-label={`${index + 1} of ${scene.images.length}`}
+										key={img.id}
+									>
 										<img
 											src={img.url}
-											alt={scene.title}
+											alt={sceneImageAlt(scene, img)}
 											className="w-full h-full object-contain max-h-[80vh]"
 										/>
 									</CarouselItem>
@@ -59,19 +59,12 @@ export default function LightboxPhoto({
 					)}
 				</div>
 				<div className="flex flex-col gap-4 p-6 overflow-y-auto bg-card border-l border-border">
-					<h2 className="font-(family-name:--font-heading) text-base font-semibold tracking-wide text-accent leading-snug pr-6">
+					<DialogTitle className="font-(family-name:--font-heading) text-base font-semibold tracking-wide text-accent leading-snug pr-6">
 						{scene.title}
-					</h2>
-					{/* TODO: Implement a user flow to save who creates scenes */}
-					{/* {scene.photographer && (
-							<p className="text-muted-foreground text-xs">
-								by{' '}
-								<span className="text-accent">
-								{scene.photographer}
-								</span>
-							</p>
-							)} */}
-
+					</DialogTitle>
+					{scene.author && (
+						<p className="text-muted-foreground text-xs">by {scene.author}</p>
+					)}
 					{scene.description && (
 						<p className="text-muted-foreground text-xs leading-relaxed">
 							{scene.description}
@@ -80,27 +73,15 @@ export default function LightboxPhoto({
 
 					<Separator className="opacity-30" />
 
-					<div className="flex flex-wrap gap-1.5">
-						<button
-							type="button"
-							// onClick={() => { onTagClick(tag); onClose() }}
-							className="inline-flex items-center rounded-full border border-border bg-accent/10 text-accent/70 hover:bg-accent/20 hover:text-accent hover:border-accent/40 px-2.5 py-0.5 text-[11px] font-sans transition-all cursor-pointer"
-						>
-							{scene.location.name}
-						</button>
-						{scene.tags.map((tag) => (
-							<button
-								type="button"
-								key={tag.tag.id}
-								// onClick={() => { onTagClick(tag); onClose() }}
-								className="inline-flex items-center rounded-full border border-border bg-accent/10 text-accent/70 hover:bg-accent/20 hover:text-accent hover:border-accent/40 px-2.5 py-0.5 text-[11px] font-sans transition-all cursor-pointer"
-							>
-								{tag.tag.name}
-							</button>
-						))}
-					</div>
-
-					<span className="text-muted-foreground/40 text-[10px] font-sans mt-auto">
+					<SceneLabels
+						scene={scene}
+						activeTags={activeTags}
+						onTagClick={(tag, location) => {
+							onTagClick(tag, location);
+							setIsOpen(false);
+						}}
+					/>
+					<span className="text-muted-foreground text-[10px] font-sans mt-auto">
 						{scene.createdAt.toLocaleDateString()}
 					</span>
 
@@ -117,4 +98,3 @@ export default function LightboxPhoto({
 		</Dialog>
 	);
 }
-// return (
