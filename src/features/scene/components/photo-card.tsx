@@ -14,7 +14,7 @@ export function PhotoCard({
 	onOpen,
 	activeTags,
 	onTagClick,
-}: SceneLabelsProps & { onOpen: () => void }) {
+}: SceneLabelsProps & { onOpen: (scene: SceneLabelsProps["scene"]) => void }) {
 	return (
 		<Card className="relative isolate cursor-pointer overflow-hidden hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20 hover:border-accent/30 transition-all duration-200 group">
 			<button
@@ -22,10 +22,12 @@ export function PhotoCard({
 				className="absolute inset-0 z-10 cursor-pointer rounded-xl"
 				aria-label={`View ${scene.title}`}
 				aria-haspopup="dialog"
-				onClick={onOpen}
+				onClick={() => onOpen(scene)}
 			/>
 			<div className="relative aspect-16/10 bg-muted overflow-hidden">
 				<img
+					loading="lazy"
+					decoding="async"
 					src={scene.images[0].thumbUrl ?? scene.images[0].url}
 					alt={sceneImageAlt(scene, scene.images[0])}
 					className="w-full h-full object-cover transition-all duration-500 group-hover:scale-[1.02]"

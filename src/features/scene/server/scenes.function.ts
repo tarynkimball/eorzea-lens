@@ -9,18 +9,29 @@ import { prisma } from "@/lib/prisma.server";
 import { uniqueTags } from "@/lib/utils/tags";
 import {
 	type CreateSceneInput,
+	sceneInclude,
 	validateSceneCreationInput,
 	validateStudioLocation,
 } from "../types/scene";
+import { galleryFilters, galleryInput } from "./gallery-query";
 import {
+	getGalleryChoices,
+	getGallerySummary,
 	getLocations,
 	getScenes,
 	getServers,
 	getTagNames,
 } from "./scenes.server";
 
-export const getScenesFn = createServerFn({ method: "GET" }).handler(() =>
-	getScenes(),
+export const getScenesFn = createServerFn({ method: "GET" })
+	.validator(galleryInput)
+	.handler(({ data }) => getScenes(data));
+
+export const getGallerySummaryFn = createServerFn({ method: "GET" })
+	.validator(galleryFilters)
+	.handler(({ data }) => getGallerySummary(data));
+export const getGalleryChoicesFn = createServerFn({ method: "GET" }).handler(
+	() => getGalleryChoices(),
 );
 
 export const presignImageUpload = createServerFn({ method: "POST" })
@@ -94,11 +105,7 @@ export const createScene = createServerFn({ method: "POST" })
 							})),
 						},
 					},
-					include: {
-						images: { orderBy: { order: "asc" } },
-						tags: { include: { tag: true } },
-						server: true,
-					},
+					include: sceneInclude,
 				});
 			});
 		} catch (error) {

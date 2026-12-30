@@ -1,12 +1,13 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	createRootRouteWithContext,
 	HeadContent,
 	Scripts,
+	useRouter,
 } from "@tanstack/react-router";
 import { ThemeProvider } from "next-themes";
 import { createContext, type ReactNode, useState } from "react";
-import Header from "@/components/layout/Header";
+import { Header } from "@/components/layout/Header";
 import appCss from "../styles.css?url";
 
 interface RouterContext {
@@ -44,7 +45,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 export const GallerySearch = createContext("");
 function RootDocument({ children }: { children: ReactNode }) {
 	const [searchQuery, setSearchQuery] = useState("");
-	const [queryClient] = useState(() => new QueryClient());
+
+	const { queryClient } = useRouter().options.context;
 	return (
 		<html lang="en" suppressHydrationWarning>
 			<head>

@@ -11,21 +11,15 @@ function Gallery() {
 		<GalleryFilters
 			rules={rules}
 			onChange={setRules}
-			scenes={[
-				{
-					title: "Sea",
-					location: {
-						name: "Thavnair",
-						region: "Ilsabard",
-						expansion: "ENDWALKER" as const,
-					},
-					tags: [{ tag: { name: "blue" } }, { tag: { name: "sky" } }],
-					sceneType: "OVERWORLD",
-					description: null,
-					author: null,
-					server: null,
-				},
-			]}
+			choices={{
+				locations: [
+					{ name: "Thavnair", region: "Ilsabard", expansion: "ENDWALKER" },
+				],
+				tags: ["blue", "sky"],
+				sceneTypes: ["Overworld"],
+				authors: [],
+				servers: [],
+			}}
 		/>
 	);
 }

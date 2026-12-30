@@ -2,11 +2,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { createScene, presignImageUpload } from "../server/scenes.function";
+import {
+	createScene,
+	getLocationsFn,
+	getServersFn,
+	presignImageUpload,
+} from "../server/scenes.function";
 import { NewSceneDialog } from "./new-scene-dialog";
 
 vi.mock("../server/scenes.function", () => ({
-	getLocationsFn: async () => [
+	getLocationsFn: vi.fn(async () => [
 		{
 			id: 1,
 			name: "Elpis",
@@ -28,26 +33,31 @@ vi.mock("../server/scenes.function", () => ({
 			expansion: "SHADOWBRINGERS",
 			category: "ZONE",
 		},
-	],
+	]),
 	getTagNamesFn: async () => ["purple", "blossoms", "forest"],
-	getServersFn: async () => [
+	getServersFn: vi.fn(async () => [
 		{ id: 1, name: "Malboro", dataCenter: "Crystal", region: "NA" },
 		{ id: 2, name: "Balmung", dataCenter: "Crystal", region: "NA" },
 		{ id: 3, name: "Cactuar", dataCenter: "Aether", region: "NA" },
 		{ id: 4, name: "Masamune", dataCenter: "Mana", region: "JP" },
-	],
-	getScenesFn: async () => [],
+	]),
+	getScenesFn: vi.fn(),
+	getGalleryChoicesFn: vi.fn(),
 	presignImageUpload: vi.fn(),
 	createScene: vi.fn(),
 }));
 
-const openUpload = async () => {
+const renderUpload = async () => {
 	await render(
 		<QueryClientProvider client={new QueryClient()}>
 			<NewSceneDialog />
 		</QueryClientProvider>,
 	);
-	const upload = page.getByRole("button", { name: "Upload", exact: true });
+	return page.getByRole("button", { name: "Upload", exact: true });
+};
+
+const openUpload = async () => {
+	const upload = await renderUpload();
 	await upload.click();
 	return upload;
 };
@@ -288,4 +298,23 @@ test("zone suggestions group by region and match expansion names and abbreviatio
 	await expect.element(page.getByText("Norvrandt")).toBeVisible();
 	await userEvent.keyboard("{ArrowDown}{Enter}");
 	await expect.element(zone).toHaveValue("The Tempest");
+});
+
+test("upload loads picker data on demand and keeps a dismissed draft", async () => {
+	vi.mocked(getLocationsFn).mockClear();
+	vi.mocked(getServersFn).mockClear();
+	const upload = await renderUpload();
+	expect(getLocationsFn).not.toHaveBeenCalled();
+	expect(getServersFn).not.toHaveBeenCalled();
+	await upload.click();
+	const title = page.getByLabelText(/Title/i);
+	await title.fill("Moonlit garden");
+	expect(getLocationsFn).toHaveBeenCalledTimes(1);
+	expect(getServersFn).not.toHaveBeenCalled();
+	await userEvent.keyboard("{Escape}");
+	await upload.click();
+	await expect.element(title).toHaveValue("Moonlit garden");
+	await page.getByLabelText("Scene Type").selectOptions("PHOTO_STUDIO");
+	await expect.poll(() => vi.mocked(getServersFn).mock.calls.length).toBe(1);
+	expect(getLocationsFn).toHaveBeenCalledTimes(1);
 });
